@@ -18,11 +18,11 @@ function startSar(u,e){e.aid=u;const o=u.o={t:'sar',st:'go',e,hx:u.x,hz:u.z,home
   o.st='muster';o.x=cx(c);o.z=cz(c);o.T=T;for(const m of T){m.sarB=u;m.sarX=m.x;m.sarZ=m.z;walkTo(m,u,o.x,o.z)}
   say(u.p,'Rescue team forming: '+T.map(m=>m.d.n.toLowerCase()).join(', '),a.x,a.z)}
 // walk to the craft: beside it on land, or to the shore next to a boat
-function walkTo(m,u,x,z){const c=nearPass(m.d.mv,cellOf(x,z),9);if(c>=0){orderMove([m],cx(c),cz(c));m.tg=null}}
+function walkTo(m,u,x,z){const c=nearPass(m.d.nv,cellOf(x,z),9);if(c>=0){orderMove([m],cx(c),cz(c));m.tg=null}}
 const hopR=u=>u.d.r+(isBoat(u)?6.5:2.6);
 function hop(u,m){if(m.boarded||m.dead||u.y>1.2||hyp(m.x-u.x,m.z-u.z)>hopR(u)||loadOf(u)>=u.d.carry)return false;aboard(u,m);return true}
 function aboard(u,m){m.boarded=1;m.adrift=0;m.o={t:'idle'};m.tg=null;m.pose=0;u.cargo.push(m)}
-function eject(u,m,x,z){const i=u.cargo.indexOf(m);if(i<0)return;u.cargo.splice(i,1);m.boarded=0;const c=nearPass(m.d.mv,cellOf(u.x,u.z),9);m.x=m.px=c<0?u.x:cx(c);m.z=m.pz=c<0?u.z:cz(c);m.y=m.py=0;m.o={t:'idle'};m.tg=null;G.units.push(m);unstick(m);walkTo(m,u,x,z)}
+function eject(u,m,x,z){const i=u.cargo.indexOf(m);if(i<0)return;u.cargo.splice(i,1);m.boarded=0;const c=nearPass(m.d.nv,cellOf(u.x,u.z),9);m.x=m.px=c<0?u.x:cx(c);m.z=m.pz=c<0?u.z:cz(c);m.y=m.py=0;m.o={t:'idle'};m.tg=null;G.units.push(m);unstick(m);walkTo(m,u,x,z)}
 const here=m=>!m.dead&&G.units.includes(m);
 // fly or sail to a spot; true when there
 function reach(u,x,z,r,dt){if(hyp(x-u.x,z-u.z)<r)return true;go(u,isBoat(u)?{x,z,key:'c'+cellOf(x,z)}:{x,z,key:''},dt);return false}

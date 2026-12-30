@@ -28,8 +28,8 @@ function arrange(F){const us=F.us,veh=us.filter(u=>u.arm!=='inf'),inf=us.filter(
   for(const k in G_){const A=G_[k],p=A.map(c=>c.p).sort((a,b)=>a[1]-b[1]);A.sort((a,b)=>lat(a.us[0])-lat(b.us[0]));A.forEach((c,i)=>c.p=p[i])} // like for like: no crossing over
   F.slot=new Map();F.half=1;const O=[...C].sort((a,b)=>b.p[0]-a.p[0]||a.p[1]-b.p[1]);O.forEach((c,i)=>{c.us.forEach((u,j)=>{const n=c.us.length,q=Math.max(.62,step*.2),dx=n>1?(j<2?q:-q):0,dl=n>1?(j%2?q:-q):0;F.slot.set(u,[c.p[0]*step+dx,c.p[1]*step+dl,((O.length-1)/2-i)*step+dx,dl])});F.half=Math.max(F.half,Math.abs(c.p[1])*step+step*.5)});F.n=us.length}
 const FORMS=()=>G.forms||(G.forms=[]);
-function orderForm(us,x,z,attack,face){const f=us.find(u=>u.fm).fm,mv=us[0].d.mv,[mx,mz]=mid(us),n=mv===3?-1:nearPass(mv,cellOf(x,z),40);if(mv!==3&&n<0)return false;const gx=n<0||n===cellOf(x,z)?x:cx(n),gz=n<0||n===cellOf(x,z)?z:cz(n);let sx=mx,sz=mz;if(mv!==3){const c=nearPass(mv,cellOf(mx,mz),12);if(c>=0&&c!==cellOf(mx,mz)){sx=cx(c);sz=cz(c)}}
-  const F={id:G.id++,us:[...us],f,mv,x:sx,z:sz,gx,gz,key:'c'+cellOf(gx,gz),attack:!!attack,a:face??(hyp(gx-sx,gz-sz)>2?DM.atan2(gz-sz,gx-sx):us[0].a),v:0,done:hyp(gx-sx,gz-sz)<1.5,halt:false,col:false,tight:1,re:0,go:{x:sx,z:sz,id:G.id,d:{mv,r:1},los:undefined,noway:0}};
+function orderForm(us,x,z,attack,face){const f=us.find(u=>u.fm).fm,mv=us[0].d.nv,[mx,mz]=mid(us),n=mv===3?-1:nearPass(mv,cellOf(x,z),40);if(mv!==3&&n<0)return false;const gx=n<0||n===cellOf(x,z)?x:cx(n),gz=n<0||n===cellOf(x,z)?z:cz(n);let sx=mx,sz=mz;if(mv!==3){const c=nearPass(mv,cellOf(mx,mz),12);if(c>=0&&c!==cellOf(mx,mz)){sx=cx(c);sz=cz(c)}}
+  const F={id:G.id++,us:[...us],f,mv,x:sx,z:sz,gx,gz,key:'c'+cellOf(gx,gz),attack:!!attack,a:face??(hyp(gx-sx,gz-sz)>2?DM.atan2(gz-sz,gx-sx):us[0].a),v:0,done:hyp(gx-sx,gz-sz)<1.5,halt:false,col:false,tight:1,re:0,go:{x:sx,z:sz,id:G.id,d:{mv,nv:mv,r:1},los:undefined,noway:0}};
   F.turn=face===undefined&&!F.done;F.pace=us.reduce((m,u)=>Math.min(m,u.sp),99);arrange(F);for(const u of us){u.o={t:'form',F};u.tg=null;u.los=undefined;u.stuck=0;u.job=null;u.back=0;u.pace=0;u.ax=undefined}FORMS().push(F);return true}
 function formStep(dt){const L=FORMS();for(let i=L.length-1;i>=0;i--){const F=L[i];F.us=F.us.filter(u=>!u.dead&&u.o.F===F&&!u.boarded);if(F.us.length<2){for(const u of F.us)u.o=F.done?{t:'idle'}:{t:F.attack?'amove':'move',x:F.gx,z:F.gz,key:F.key,gx:F.gx,gz:F.gz,gr:3};L.splice(i,1);continue}
     if(F.us.length!==F.n&&G.t>F.re){F.re=G.t+3;F.pace=F.us.reduce((m,u)=>Math.min(m,u.sp),99);arrange(F)} // close ranks
@@ -41,27 +41,27 @@ function formStep(dt){const L=FORMS();for(let i=L.length-1;i>=0;i--){const F=L[i
 function slotAt(F,u){const s=F.slot.get(u);if(!s)return[F.x,F.z];const f=F.col?s[2]:s[0]/F.tight,l=F.col?s[3]:s[1]*F.tight,c=DM.cos(F.a),n=DM.sin(F.a);return[clamp(F.x+f*c-l*n,2,WORLD-2),clamp(F.z+f*n+l*c,2,WORLD-2)]}
 function inForm(u,dt,slow){const F=u.o.F,d=u.d,[sx,sz]=slotAt(F,u),q=hyp(sx-u.x,sz-u.z);
   if(d.dmg&&!quiet(u)){const ag=u.st==='aggr';if(slow&&!alive(u.tg))u.tg=acquire(u,u.rng+(ag?8:0));if(u.tg){if(ag&&q<15&&(F.halt||F.done)){if(engage(u,dt,true))return}else if(edist(u,u.tg)<=u.rng){if((F.halt||F.done)&&q<4){engage(u,dt,false);return}if(d.tur||d.mv===3||u.st==='push')engage(u,dt,false)}else u.tg=null}}
-  if(q>(u.o.ok?3.2:.7)){u.o.ok=0;const c=cellOf(sx,sz),bad=d.mv!==3&&!passable(d.mv,c);u.fp=Math.max(1.2,F.v+Math.max(0,q-.4)*1.7);go(u,bad?{x:F.gx,z:F.gz,key:F.key}:{x:sx,z:sz,key:F.key},dt);if(!u.tg&&d.tur)u.ta+=clamp(angd(u.ta,u.a),-2*dt,2*dt);if(bad&&F.done&&q<6)u.o.ok=1;
+  if(q>(u.o.ok?3.2:.7)){u.o.ok=0;const c=cellOf(sx,sz),bad=d.mv!==3&&!passable(d.nv,c);u.fp=Math.max(1.2,F.v+Math.max(0,q-.4)*1.7);go(u,bad?{x:F.gx,z:F.gz,key:F.key}:{x:sx,z:sz,key:F.key},dt);if(!u.tg&&d.tur)u.ta+=clamp(angd(u.ta,u.a),-2*dt,2*dt);if(bad&&F.done&&q<6)u.o.ok=1;
     if((G.tick+u.id)%10===0){const m=hyp(u.x-(u.lx??1e3),u.z-(u.lz??1e3));u.lx=u.x;u.lz=u.z;u.stuck=m<u.sp*.1?u.stuck+1:0;if(F.done&&u.stuck>2&&q<4){u.o.ok=1;u.stuck=0}}}
   else{u.o.ok=F.done?1:0;if(!u.tg||d.tur){u.a+=clamp(angd(u.a,F.a),-4*dt,4*dt);if(!u.tg&&d.tur)u.ta+=clamp(angd(u.ta,u.a),-2*dt,2*dt)}if(F.v>.5){u.fp=F.v;go(u,{x:sx+DM.cos(F.a)*2,z:sz+DM.sin(F.a)*2,key:F.key},dt)}}}
 function setForm(us,f){us=us.filter(u=>!u.d.plane&&!u.d.orbit);for(const u of us)u.fm=f;if(!f){for(const u of us)if(u.o.t==='form')u.o=u.o.F.done?{t:'idle'}:{t:u.o.F.attack?'amove':'move',x:u.o.F.gx,z:u.o.F.gz,key:u.o.F.key,gx:u.o.F.gx,gz:u.o.F.gz,gr:Math.sqrt(us.length)*3};return}
-  const by={};for(const u of us)(by[u.d.mv]=by[u.d.mv]||[]).push(u);for(const m in by){const g=by[m];if(g.length<3)continue;const F0=g[0].o.F;if(F0&&!F0.done&&g.every(u=>u.o.F===F0)){orderForm(g,F0.gx,F0.gz,F0.attack);continue}
+  const by={};for(const u of us)(by[u.d.nv]=by[u.d.nv]||[]).push(u);for(const m in by){const g=by[m];if(g.length<3)continue;const F0=g[0].o.F;if(F0&&!F0.done&&g.every(u=>u.o.F===F0)){orderForm(g,F0.gx,F0.gz,F0.attack);continue}
     const[x,z]=mid(g);let e=null,bd=80;for(const q of G.units)if(q.p!==g[0].p&&q.d.dmg&&(!g[0].p.human||visOf(g[0].p)[cellOf(q.x,q.z)]===2)){const d=hyp(q.x-x,q.z-z);if(d<bd){bd=d;e=q}}const a=e?DM.atan2(e.z-z,e.x-x):DM.atan2(g.reduce((s,u)=>s+DM.sin(u.a),0),g.reduce((s,u)=>s+DM.cos(u.a),0));orderForm(g,x,z,true,a)}}
 
 /* ---------- stances that act before anything else. true = this step is spent ---------- */
 const refuge=p=>G.blds.find(b=>b.p===p&&b.k==='hospital')||G.blds.find(b=>b.p===p&&b.k==='hq')||{x:p.bx,z:p.bz};
-function awayFrom(u,e,dt,l=9){const dx=u.x-e.x,dz=u.z-e.z,q=hyp(dx,dz)||1;for(const t of[0,.7,-.7,1.3,-1.3]){const c=DM.cos(t),s=DM.sin(t),x=clamp(u.x+(dx*c-dz*s)/q*l,4,WORLD-4),z=clamp(u.z+(dx*s+dz*c)/q*l,4,WORLD-4);if(u.d.mv===3||lineClear(u.d.mv,u.x,u.z,x,z)){u.los=true;go(u,{x,z,key:'c'+cellOf(x,z)},dt);if(u.d.tur&&u.d.dmg)engage(u,dt,false);return true}}return false}
+function awayFrom(u,e,dt,l=9){const dx=u.x-e.x,dz=u.z-e.z,q=hyp(dx,dz)||1;for(const t of[0,.7,-.7,1.3,-1.3]){const c=DM.cos(t),s=DM.sin(t),x=clamp(u.x+(dx*c-dz*s)/q*l,4,WORLD-4),z=clamp(u.z+(dx*s+dz*c)/q*l,4,WORLD-4);if(u.d.mv===3||lineClear(u.d.nv,u.x,u.z,x,z)){u.los=true;go(u,{x,z,key:'c'+cellOf(x,z)},dt);if(u.d.tur&&u.d.dmg)engage(u,dt,false);return true}}return false}
 function stance(u,dt,slow){const o=u.o,d=u.d;
   if(u.st==='flee'){u.tg=null;if(!slow||u.run>G.t)return false;let e=null,bd=24;around(u.x,u.z,24,q=>{if(q.p!==u.p&&q.d.dmg&&canHit(q,u)){const k=hyp(q.x-u.x,q.z-u.z);if(k<bd){bd=k;e=q}}});if(e||G.t-u.hitT<2){u.run=G.t+5;const h=refuge(u.p);if(hyp(h.x-u.x,h.z-u.z)>14)walk(u,h.x+(G.R()-.5)*10,h.z+8)}return false}
   if(u.st!=='guer'||!d.dmg||o.t==='move'||o.t==='board'||o.t==='enter')return false;
   if(u.hp<u.max*.38&&G.t-u.hitT<4){const h=refuge(u.p);walk(u,h.x+(G.R()-.5)*10,h.z+8);return false}
   const e=u.tg;if(!alive(e))return false;const k=(G.t+u.id*.37)%3.9;return k>2.3&&edist(u,e)<u.rng*.97&&awayFrom(u,e,dt)}
-function walk(u,x,z){const c=u.d.mv===3?cellOf(x,z):nearPass(u.d.mv,cellOf(x,z),30);if(c<0)return;u.o={t:'move',x:cx(c),z:cz(c),key:'c'+c,gx:cx(c),gz:cz(c),gr:5};u.tg=null;u.los=undefined;u.stuck=0;u.pace=0}
+function walk(u,x,z){const c=u.d.mv===3?cellOf(x,z):nearPass(u.d.nv,cellOf(x,z),30);if(c<0)return;u.o={t:'move',x:cx(c),z:cz(c),key:'c'+c,gx:cx(c),gz:cz(c),gr:5};u.tg=null;u.los=undefined;u.stuck=0;u.pace=0}
 
 /* ---------- standing orders ---------- */
 function orderTask(us,t,x,z,e){us=us.filter(u=>!u.d.plane&&!u.d.haul&&!u.perch);const n=us.length,R={seen:new Set(),n,back:0,said:false};us.forEach((u,i)=>{const a=i*2.4,r=e&&e.isB?Math.max(e.w,e.h)+1.5+Math.sqrt(i)*1.4:2.6+Math.sqrt(i)*1.7;u.o=t==='guard'?{t,e:e||null,x,z,ox:DM.cos(a)*r,oz:DM.sin(a)*r}:t==='recce'?{t,x,z,hx:u.x,hz:u.z,k:0,a:i/n*6.28,R,px:0,pz:0,key:''}:t==='explore'?{t,x:undefined,z:0,key:''}:{t,x,z,k:0,px:undefined,pz:0,key:'',R};u.tg=null;u.los=undefined;u.stuck=0;u.pace=0;u.job=null})}
 const jam=u=>{if((G.tick+u.id)%10===0){const m=hyp(u.x-(u.lx??1e3),u.z-(u.lz??1e3));u.lx=u.x;u.lz=u.z;u.stuck=m<u.sp*.12?u.stuck+1:0}return u.stuck>6};
-const spot=(u,x,z,r=10)=>{x=clamp(x,6,WORLD-6);z=clamp(z,6,WORLD-6);return u.d.mv===3?cellOf(x,z):nearPass(u.d.mv,cellOf(x,z),r)};
+const spot=(u,x,z,r=10)=>{x=clamp(x,6,WORLD-6);z=clamp(z,6,WORLD-6);return u.d.mv===3?cellOf(x,z):nearPass(u.d.nv,cellOf(x,z),r)};
 function task(u,dt,slow){const o=u.o,d=u.d,armed=d.dmg&&!quiet(u);
   if(o.t==='guard'){if(o.e){if(alive(o.e)&&o.e.p===u.p){o.x=o.e.x;o.z=o.e.z}else o.e=null}
     const gx=o.x+o.ox,gz=o.z+o.oz,q=hyp(gx-u.x,gz-u.z),leash=u.st==='hold'?4:u.st==='aggr'?34:20;
@@ -71,7 +71,7 @@ function task(u,dt,slow){const o=u.o,d=u.d,armed=d.dmg&&!quiet(u);
     const w=o.k===0?[o.x-DM.cos(o.a)*4,o.z-DM.sin(o.a)*4]:o.k<4?[o.x+DM.cos(o.a+o.k*1.7)*17,o.z+DM.sin(o.a+o.k*1.7)*17]:[o.hx,o.hz],c=spot(u,w[0],w[1],16);if(c<0||hyp(cx(c)-u.x,cz(c)-u.z)<2.6||jam(u)){u.stuck=0;if(o.k>=4){o.R.back++;if(!o.R.said){o.R.said=true;const L=[...o.R.seen].filter(alive),b=L.filter(e=>e.isB).length,n=L.length-b;say(u.p,'Recce report: '+(L.length?n+' enemy unit'+(n===1?'':'s')+' and '+b+' building'+(b===1?'':'s')+' seen':'nothing seen'),o.x,o.z,L.length?'warn':'ready')}u.o={t:'idle'};u.ax=undefined}else o.k++;return}
     go(u,{x:cx(c),z:cz(c),key:'c'+c},dt);return}
   if(o.t==='explore'){if(armed&&(d.tur||d.mv===3)){if(slow&&!alive(u.tg))u.tg=acquire(u,u.rng);if(u.tg)engage(u,dt,false)}
-    if(o.x===undefined||hyp(o.x-u.x,o.z-u.z)<4||visOf(u.p)[cellOf(o.x,o.z)]===2&&slow&&hyp(o.x-u.x,o.z-u.z)<u.d.vis||jam(u)){u.stuck=0;let b=-1,bs=1e9;const O=G.units.filter(q=>q!==u&&q.p===u.p&&q.o.t==='explore'&&q.o.x!==undefined);for(let i=0;i<70;i++){const x=20+G.R()*(WORLD-40),z=20+G.R()*(WORLD-40),c=cellOf(x,z);if(visOf(u.p)[c]||!passable(d.mv,c))continue;let s=hyp(x-u.x,z-u.z);for(const q of O)if(hyp(q.o.x-x,q.o.z-z)<50)s+=120;if(s<bs){bs=s;b=c}}
+    if(o.x===undefined||hyp(o.x-u.x,o.z-u.z)<4||visOf(u.p)[cellOf(o.x,o.z)]===2&&slow&&hyp(o.x-u.x,o.z-u.z)<u.d.vis||jam(u)){u.stuck=0;let b=-1,bs=1e9;const O=G.units.filter(q=>q!==u&&q.p===u.p&&q.o.t==='explore'&&q.o.x!==undefined);for(let i=0;i<70;i++){const x=20+G.R()*(WORLD-40),z=20+G.R()*(WORLD-40),c=cellOf(x,z);if(visOf(u.p)[c]||!passable(d.nv,c))continue;let s=hyp(x-u.x,z-u.z);for(const q of O)if(hyp(q.o.x-x,q.o.z-z)<50)s+=120;if(s<bs){bs=s;b=c}}
       if(b<0){if(o.none=(o.none||0)+1,o.none>12){say(u.p,'Exploration finished',u.x,u.z,'ready');u.o={t:'idle'}}return}o.none=0;o.x=cx(b);o.z=cz(b);o.key='c'+b;u.los=undefined}
     go(u,o,dt);if(u.noway)o.x=undefined;return}
   // search and destroy

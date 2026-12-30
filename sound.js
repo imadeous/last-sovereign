@@ -117,6 +117,7 @@ sfx('hit_sea',[{k:'sine',f:[110,38],l:.2,v:.4},{k:'n',f:[900,2600],l:.3,v:.22,t:
 sfx('boom_ship',[{k:'n',f:[850,45],l:.9,v:.95},{k:'sine',f:[72,25],l:.8,v:.8},{k:'sawtooth',f:[92,58],l:1.3,v:.05,d:.7,a:.35,j:.12},{k:'triangle',f:[210,120],l:1.1,v:.07,d:1.1,a:.4,j:.15},{k:'n',f:[500,1400],l:1.9,v:.2,t:'bandpass',q:.7,d:.5,a:.6},{k:'sine',f:[150,330],l:.12,v:.1,d:2.1,j:.3},{k:'sine',f:[130,300],l:.12,v:.1,d:2.35,j:.3},{k:'sine',f:[170,390],l:.12,v:.08,d:2.55,j:.3}],{gap:260});
 for(const k of['patrol','rboat'])sfx('boom_'+k,[{k:'n',f:[1100,60],l:.55,v:.8},{k:'sine',f:[90,32],l:.4,v:.55},{k:'n',f:[700,1700],l:.9,v:.16,t:'bandpass',q:.7,d:.3,a:.25}],{gap:160});
 // leaving the yard: ships give one low, short blast of the horn, small boats a soft double blip
+sfx('trade',[{k:'sawtooth',f:[98,96],l:1.5,v:.05,a:.12,j:.01},{k:'triangle',f:[147,145],l:1.5,v:.07,a:.12,j:.01},{k:'sine',f:[49],l:1.6,v:.15,a:.12,j:.01}],{gap:4000});
 sfx('launch',[{k:'sawtooth',f:[146,143],l:.9,v:.06,a:.09,j:.01},{k:'sawtooth',f:[185,181],l:.9,v:.045,a:.09,j:.01},{k:'sine',f:[73],l:1,v:.16,a:.09,j:.01}],{gap:1500});
 for(const k of['patrol','rboat'])sfx('launch_'+k,[{k:'triangle',f:[392],l:.13,v:.14,a:.02,j:.01},{k:'triangle',f:[392],l:.17,v:.14,a:.02,d:.24,j:.01}],{gap:1500});
 // the bow door: winch, chain, and the plate meeting the sand

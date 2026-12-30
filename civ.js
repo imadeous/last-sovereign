@@ -85,13 +85,34 @@ function joinUp(){const L=G.links,n0=L.length;G.links=L.filter(l=>!l.dead&&l.a.p
   if(ch){G.linkV++;G.hw.fill(0);for(const t of G.towns){t.linked=false;t.ferry=false}for(const l of G.links){if(l.sea)l.a.ferry=l.b.ferry=true;else{l.a.linked=l.b.linked=true;if(l.f>=1)for(const[x,z]of l.pts){const c=cellOf(x,z);for(let j=-1;j<2;j++)for(let i=-1;i<2;i++)G.hw[c+j*N+i]=1}}}}}
 // the street end of a settlement that points toward another one
 function exit_(t,o){let b=null,bs=-1e9;const l=hyp(o.cx-t.cx,o.cy-t.cy)||1;for(const[a,c,d,e]of t.streets)for(const[x,y]of[[a,c],[d,e]]){const r=hyp(x,y);if(r<KIND[t.kind].zone*.6)continue;const s=(x*(o.cx-t.cx)+y*(o.cy-t.cy))/l/r*10+r*.1;if(s>bs){bs=s;b=[Math.round(t.cx+x*(1+.6/r)),Math.round(t.cy+y*(1+.6/r))]}}return b||[t.cx,t.cy]}
-let OPEN=new Uint8Array(N*N);
+let OPEN=new Uint8Array(N*N),SHY=null,shyT=null;
+// highways keep off the banks (distance to water: 0 on it, 3 clear of it) and take a bridge along its middle
+function shy(){if(shyT===G.T)return SHY;shyT=G.T;SHY=new Uint8Array(N*N).fill(3);for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(G.T[y*N+x]===1)for(let j=-2;j<3;j++)for(let i=-2;i<3;i++){const X=x+i,Y=y+j;if(X<0||Y<0||X>=N||Y>=N)continue;const d=Math.max(Math.abs(i),Math.abs(j)),c=Y*N+X;if(d<SHY[c])SHY[c]=d}return SHY}
+function dryOnly(P,m){const S=shy();for(let c=0;c<P.length;c++)if(S[c]<m)P[c]=0;for(const b of G.bridges){const d=b.dir,n=d?b.h:b.w;for(let q=-4;q<n+4;q++)for(let k=-1;k<5;k++){const x=b.cx+(d?k:q),y=b.cy+(d?q:k),c=y*N+x;if(x<0||y<0||x>=N||y>=N)continue;if(k===1||k===2)P[c]=G.gp[c]&&(G.T[c]!==1||q>=0&&q<n)?1:0;else P[c]=0}}}
 function lane(a,b,sea){let P=sea?G.np:G.gp,s,e;if(sea){s=nearPass(1,a.dock[1]*N+a.dock[0],9);e=nearPass(1,b.dock[1]*N+b.dock[0],9)}
   else{const x=exit_(a,b),y=exit_(b,a);s=nearPass(0,x[1]*N+x[0],5);e=nearPass(0,y[1]*N+y[0],5);OPEN.set(G.gp);for(const t of G.towns)if(!t.wk){const Z=KIND[t.kind].zone;for(let j=-Z;j<=Z;j++)for(let i=-Z;i<=Z;i++)if(hyp(i,j)<=Z)OPEN[(t.cy+j)*N+t.cx+i]=0} // around settlements, never through gardens
-    for(const b of G.blds)if(!b.d.civ)for(let j=-1;j<=b.h;j++)for(let i=-1;i<=b.w;i++)OPEN[(b.cy+j)*N+b.cx+i]=0;for(const c of[s,e])if(c>=0)for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)if(G.gp[c+j*N+i])OPEN[c+j*N+i]=1}
-  if(s<0||e<0)return null;if(!sea){flood(OPEN,TMP,[e]);if(TMP[s]!==65535)P=OPEN;else flood(P,TMP,[e])}else flood(P,TMP,[e]);if(TMP[s]===65535)return null;
+    for(const b of G.blds)if(!b.d.civ)for(let j=-1;j<=b.h;j++)for(let i=-1;i<=b.w;i++)OPEN[(b.cy+j)*N+b.cx+i]=0;}
+  const ends=()=>{for(const c of[s,e])for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)if(G.gp[c+j*N+i]&&G.T[c+j*N+i]!==1)OPEN[c+j*N+i]=1};
+  if(s<0||e<0)return null;if(!sea){P=OPEN;for(const m of[3,2]){dryOnly(OPEN,m);ends();flood(OPEN,TMP,[e]);if(TMP[s]!==65535)break;OPEN.set(G.gp)}if(TMP[s]===65535){dryOnly(OPEN,1);flood(OPEN,TMP,[e])}}else flood(P,TMP,[e]);if(TMP[s]===65535)return null;
+  return trace(P,s,e)}
+// from s downhill to e over the distances just flooded into TMP
+function trace(P,s,e){
   const C=[s];let c=s,g=0;while(c!==e&&g++<1500){const x=c%N,y=c/N|0;let bc=c,bv=TMP[c];for(let i=0;i<8;i++){const k=(y+NB[i][1])*N+x+NB[i][0];if(TMP[k]<bv&&(i<4||P[y*N+x+NB[i][0]]&&P[(y+NB[i][1])*N+x])){bv=TMP[k];bc=k}}if(bc===c)return null;c=bc;C.push(c)}
   // pull the route straight where nothing is in the way, then round the corners
-  const clear=(p,q)=>{const x0=cx(p),z0=cz(p),x1=cx(q),z1=cz(q),n=Math.ceil(hyp(x1-x0,z1-z0)/.9);for(let k=1;k<=n;k++)if(!P[cellOf(x0+(x1-x0)*k/n,z0+(z1-z0)*k/n)])return false;return true},K=[C[0]];let i=0;while(i<C.length-1){let j=Math.min(C.length-1,i+34);while(j>i+1&&!clear(C[i],C[j]))j=i+((j-i)*.7|0)||i+1;K.push(C[j]);i=j}
-  let L=K.map(c=>[cx(c),cz(c)]);for(let r=0;r<2;r++){const o=[L[0]];for(let k=0;k<L.length-1;k++){const[p,q]=[L[k],L[k+1]];o.push([p[0]*.78+q[0]*.22,p[1]*.78+q[1]*.22],[p[0]*.22+q[0]*.78,p[1]*.22+q[1]*.78])}o.push(L[L.length-1]);L=o}
+  const clear=(p,q)=>open([cx(p),cz(p)],[cx(q),cz(q)]),open=([x0,z0],[x1,z1])=>{const n=Math.ceil(hyp(x1-x0,z1-z0)/.9);for(let k=1;k<=n;k++)if(!P[cellOf(x0+(x1-x0)*k/n,z0+(z1-z0)*k/n)])return false;return true},K=[C[0]];let i=0;while(i<C.length-1){let j=Math.min(C.length-1,i+34);while(j>i+1&&!clear(C[i],C[j]))j=i+((j-i)*.7|0)||i+1;K.push(C[j]);i=j}
+  let L=K.map(c=>[cx(c),cz(c)]);for(let r=0;r<2;r++){const o=[L[0]];for(let k=0;k<L.length-1;k++){const[p,q]=[L[k],L[k+1]],m=L[k+2];o.push([p[0]*.78+q[0]*.22,p[1]*.78+q[1]*.22]);const u=[p[0]*.22+q[0]*.78,p[1]*.22+q[1]*.78];o.push(u);if(m&&!open([u[0],u[1]],[q[0]*.78+m[0]*.22,q[1]*.78+m[1]*.22]))o.push([q[0],q[1]])}o.push(L[L.length-1]);L=o}
   const o=[];let s0=0,last=null;for(const[x,z]of L){if(last){const d=hyp(x-last[0],z-last[1]);if(d<.4)continue;const n=Math.max(1,Math.ceil(d/4));for(let k=1;k<=n;k++)o.push([last[0]+(x-last[0])*k/n,last[1]+(z-last[1])*k/n,s0+d*k/n]);s0+=d}else o.push([x,z,0]);last=[x,z]}return o.length>1?o:null}
+
+/* ---------- merchant ships ---------- */
+// They call at the docks of settlements we hold and swap what we have plenty of for what is running out. No money: goods for goods, and the ship keeps a share.
+// Large ships need deep water at the dock; elsewhere a small coaster comes with half the load. Enemy warships near the route turn them back.
+const TRADE={met:{n:'metal',v:1,want:360},oil:{n:'oil',v:1,want:240},ura:{n:'uranium',v:4,want:24},rem:{n:'REM',v:4,want:24}},CUT=.85;
+function dealOf(p,load){let lo=null,hi=null,a=.7,b=1.3;for(const k in TRADE){const f=p.res[k]/TRADE[k].want;if(f<a){a=f;lo=k}if(f>b){b=f;hi=k}}if(!lo||!hi)return null;const L=TRADE[lo],H=TRADE[hi],v=Math.min(load,(p.res[hi]-H.want)*H.v),give=Math.floor(v/H.v),get=Math.floor(give*H.v*CUT/L.v);return get>0&&v>=20?{hi,lo,give,get}:null}
+function seaway(t){const o=cellOf(cx(t.dock[1]*N+t.dock[0]),cz(t.dock[1]*N+t.dock[0])),e=nearPass(1,o,9);if(e<0)return null;for(const big of[1,0]){if(big&&nearPass(4,e,4)<0)continue;OPEN.set(big?G.dp:G.np);for(const b of G.bridges)for(const c of b.cells)OPEN[c]=0;if(big)for(let j=-5;j<=5;j++)for(let i=-5;i<=5;i++){const x=e%N+i,y=(e/N|0)+j;if(x>0&&y>0&&x<N-1&&y<N-1&&G.np[y*N+x])OPEN[y*N+x]=1}
+    flood(OPEN,TMP,[e]);let s=-1,b=65535;for(let q=3;q<N-3;q++)for(const c of[3*N+q,(N-4)*N+q,q*N+3,q*N+N-4])if(TMP[c]<b&&(!big||G.dp[c])){b=TMP[c];s=c}if(s<0||s===e)continue;const pts=trace(OPEN,s,e);if(pts)return{pts,len:pts[pts.length-1][2],big}}return null}
+const wayAt=(L,s)=>{let i=0;while(i<L.length-2&&L[i+1][2]<s)i++;const p=L[i],q=L[i+1],f=clamp((s-p[2])/Math.max(.01,q[2]-p[2]),0,1);return[p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f]};
+function merchants(dt){for(const t of G.towns){if(!t.port)continue;const m=t.mer,p=t.p,open=p&&!p.dead&&t.dockB&&!t.dockB.gone&&t.dockB.done>=1;
+    if(!m){if(!open||t.acc<35||G.t<(t.merT||0))continue;t.merT=G.t+6;if(G.t-(t.fear||-99)<40||!dealOf(p,200))continue;if(G.towns.filter(q=>q.p===p&&q.mer).length>2||G.towns.some(q=>q.p===p&&q.mer&&G.t<q.mer.t0+8))continue;const w=seaway(t);if(!w){t.merT=G.t+90;t.shut=1;continue}t.shut=0;t.mer={...w,st:0,s:0,w:0,t0:G.t};continue}
+    const[x,z]=wayAt(m.pts,m.s);if(m.st<2&&(!open||(G.tick>>2)%4===0)){let foe=!open;if(!foe)around(x,z,24,u=>{if(u.p!==p&&u.arm==='ship'&&u.d.dmg&&!u.dead)foe=true});if(foe){if(open)say(p,'Enemy ships turned back the merchant bound for '+t.n,x,z,'warn');m.st=2;m.off=1;t.merT=G.t+75;continue}}
+    if(m.st===1){m.w+=dt;if(m.w>=14){const d=dealOf(p,m.big?200:100);if(d){p.res[d.hi]-=d.give;p.res[d.lo]+=d.get;t.sold=(t.sold||0)+1;say(p,'Merchant at '+t.n+': '+d.give+' '+TRADE[d.hi].n+' traded for '+d.get+' '+TRADE[d.lo].n,t.dockB.x,t.dockB.z,'ready');emit('trade',{x,z})}m.st=2;t.merT=G.t+40}continue}
+    const v=(m.big?5.2:6.4)*Math.min(1,.25+(m.len-m.s)/16);m.s+=(m.st?-v:v)*dt;if(m.st===0&&m.s>=m.len){m.s=m.len;m.st=1;m.w=0;emit('trade',{x,z})}else if(m.st===2&&m.s<=0)t.mer=null}}

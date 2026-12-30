@@ -85,9 +85,19 @@ function rebuildNav(){const{T,gp,np,bg}=G,bp=G.bp||(G.bp=new Uint8Array(N*N));
   for(let c=0;c<N*N;c++){const b=bg[c];gp[c]=(T[c]===0&&(!b||b.d.soft||b.d.gate))?1:0;np[c]=(T[c]===1&&!b)?1:0}
   for(const b of G.bridges)if(b.hp>0)for(const c of b.cells)gp[c]=1;
   for(let i=0;i<N;i++)for(const c of[i,(N-1)*N+i,i*N,i*N+N-1])gp[c]=np[c]=0; // a closed border saves edge checks
-  for(let c=0;c<N*N;c++)bp[c]=gp[c]|np[c];G.ver++;const wc=G.wc||(G.wc=new Uint8Array(N*N));wc.fill(0);const cm=G.cm||(G.cm=new Float32Array(N*N));cm.fill(0);const wb=G.wb||(G.wb=new Uint8Array(N*N));wb.fill(0);for(let c=N;c<N*N-N;c++)if(gp[c]&&!bg[c])for(let j=-1;j<2&&!wb[c];j++)for(let i=-1;i<2;i++){const b=bg[c+j*N+i];if(b&&!b.d.bar&&!b.d.soft&&!b.bridge){wb[c]=1;break}} // beside a building
+  const dp=G.dp||(G.dp=new Uint8Array(N*N)),deep=deepSea();for(let c=0;c<N*N;c++){bp[c]=gp[c]|np[c];dp[c]=deep[c]&np[c]}G.ver++;const wc=G.wc||(G.wc=new Uint8Array(N*N));wc.fill(0);const cm=G.cm||(G.cm=new Float32Array(N*N));cm.fill(0);const wb=G.wb||(G.wb=new Uint8Array(N*N));wb.fill(0);for(let c=N;c<N*N-N;c++)if(gp[c]&&!bg[c])for(let j=-1;j<2&&!wb[c];j++)for(let i=-1;i<2;i++){const b=bg[c+j*N+i];if(b&&!b.d.bar&&!b.d.soft&&!b.bridge){wb[c]=1;break}} // beside a building
   for(const b of G.blds)if(b.d.cov){cm[b.cy*N+b.cx]=b.d.cov;for(let j=-1;j<2;j++)for(let i=-1;i<2;i++)wc[(b.cy+j)*N+b.cx+i]=1}} // old routes stay usable and are refreshed a few per step
-const passable=(mv,c)=>mv===0?G.gp[c]:mv===1?G.np[c]:mv===2?(G.gp[c]|G.np[c]):1;
+const passable=(mv,c)=>mv===0?G.gp[c]:mv===1?G.np[c]:mv===2?(G.gp[c]|G.np[c]):mv===4?G.dp[c]:1;
+// Deep water: at least KEEL cells from any land, and wide enough to be open sea, so rivers, creeks and ponds never count. Large ships stay on it.
+const KEEL=6;let deepC=null,deepT=null;
+function deepSea(){if(deepT===G.T)return deepC;deepT=G.T;const D=new Uint8Array(N*N).fill(KEEL),q=[];for(let c=0;c<N*N;c++)if(G.T[c]!==1){D[c]=0;q.push(c)}for(const b of G.bridges)for(const c of b.cells)if(D[c]){D[c]=0;q.push(c)} // nor under bridges: the masts would not pass
+  for(let h=0;h<q.length;h++){const c=q[h],v=D[c]+1,x=c%N,y=c/N|0;if(v<KEEL)for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){const X=x+i,Y=y+j;if(X<0||Y<0||X>=N||Y>=N)continue;const k=Y*N+X;if(D[k]>v){D[k]=v;q.push(k)}}}
+  const O=new Uint8Array(N*N),L=new Uint8Array(N*N);for(let c=N;c<N*N-N;c++){if(L[c]||D[c]<KEEL)continue;const s=[c];L[c]=1;for(let h=0;h<s.length;h++)for(const k of[s[h]-1,s[h]+1,s[h]-N,s[h]+N])if(k>=0&&k<N*N&&!L[k]&&D[k]>=KEEL){L[k]=1;s.push(k)}if(s.length>=240)for(const k of s)O[k]=1}return deepC=O}
+// a big ship that finds itself in the shallows (fresh from the yard) may still steer there, but only to get out
+const depthOf=(mv,c)=>mv===4&&!G.dp[c]&&G.np[c]?1:mv;
+const deepRim=()=>{const o=[];for(let c=N;c<N*N-N;c++)if(G.dp[c]&&!(G.dp[c-1]&&G.dp[c+1]&&G.dp[c-N]&&G.dp[c+N]))o.push(c);return o};
+// deep water close to a yard, and a way out to it
+const deepBy=b=>{const c=nearPass(1,cellOf(b.x,b.z),6),d=nearPass(4,cellOf(b.x,b.z),16),S=seaLab().S;return c>=0&&d>=0&&S[c]===S[d]};
 function nearPass(mv,c,maxR=14){if(passable(mv,c))return c;const x=c%N,y=c/N|0;
   for(let r=1;r<=maxR;r++){let best=-1,bd=1e9;for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){if(Math.max(Math.abs(i),Math.abs(j))!==r)continue;const a=x+i,b=y+j;if(a<0||b<0||a>=N||b>=N)continue;const k=b*N+a;if(passable(mv,k)){const d=i*i+j*j;if(d<bd){bd=d;best=k}}}if(best>=0)return best}return -1;}
 
@@ -100,7 +110,7 @@ function flood(P,d,seeds){d.fill(65535);BN.fill(0);let left=0;const push=(b,c)=>
       if(E&&d[c+1]>v){d[c+1]=v;push(bv,c+1)}if(W&&d[c-1]>v){d[c-1]=v;push(bv,c-1)}if(S&&d[c+N]>v){d[c+N]=v;push(bv,c+N)}if(Q&&d[c-N]>v){d[c-N]=v;push(bv,c-N)}
       if(E&&S&&P[c+N+1]&&d[c+N+1]>w){d[c+N+1]=w;push(bw,c+N+1)}if(E&&Q&&P[c-N+1]&&d[c-N+1]>w){d[c-N+1]=w;push(bw,c-N+1)}if(W&&S&&P[c+N-1]&&d[c+N-1]>w){d[c+N-1]=w;push(bw,c+N-1)}if(W&&Q&&P[c-N-1]&&d[c-N-1]>w){d[c-N-1]=w;push(bw,c-N-1)}}
     BN[b]=0}}
-function field(mv,key,seedFn){const k=mv+'|'+key,P=mv===0?G.gp:mv===1?G.np:G.bp;let f=G.fields.get(k);
+function field(mv,key,seedFn){const k=mv+'|'+key,P=mv===0?G.gp:mv===1?G.np:mv===4?G.dp:G.bp;let f=G.fields.get(k);
   if(f){f.use=G.tick;if(f.ver!==G.ver&&G.fb>0){G.fb--;f.ver=G.ver;flood(P,f.d,seedFn())}return f.d}
   if(G.fb<=0)return null;G.fb--;let d;
   if(G.fields.size>64){let o=null,ot=1e9;for(const[a,b]of G.fields)if(b.use<ot){ot=b.use;o=a}d=G.fields.get(o).d;G.fields.delete(o)}
@@ -109,11 +119,11 @@ function ringCells(b,mv){const o=[];for(let y=b.cy-1;y<=b.cy+b.h;y++)for(let x=b
   if(!o.length){const c=nearPass(mv,cellOf(b.x,b.z),24);if(c>=0)o.push(c)}return o;}
 function lineClear(mv,x0,z0,x1,z1){const d=hyp(x1-x0,z1-z0),n=Math.ceil(d/.9);for(let i=1;i<=n;i++){const t=i/n;if(!passable(mv,cellOf(x0+(x1-x0)*t,z0+(z1-z0)*t)))return false}return true;}
 // direction toward a goal; goal = {x,z,key,seeds?,b?}
-function heading(u,g){const mv=u.d.mv,dx=g.x-u.x,dz=g.z-u.z,dd=hyp(dx,dz)||1;
+function heading(u,g){let mv=u.d.nv;const out=depthOf(mv,cellOf(u.x,u.z))!==mv,dx=g.x-u.x,dz=g.z-u.z,dd=hyp(dx,dz)||1;
   if(mv===3)return[dx/dd,dz/dd,dd];
   if((G.tick+u.id)%6===0||u.los===undefined)u.los=dd<26&&!g.b&&lineClear(mv,u.x,u.z,g.x,g.z);
   if(u.los)return[dx/dd,dz/dd,dd];
-  const f=field(mv,g.key,()=>g.b?ringCells(g.b,mv):[nearPass(mv,cellOf(g.x,g.z))]);if(!f)return[dx/dd,dz/dd,dd];
+  if(out){mv=1;u.los=false}const f=out?field(1,'deep',deepRim):field(mv,g.key,()=>g.b?ringCells(g.b,mv):[nearPass(mv,cellOf(g.x,g.z))]);if(!f)return[dx/dd,dz/dd,dd];
   let c=cellOf(u.x,u.z);
   if(f[c]===65535){const n=passable(mv,c)?-1:nearPass(mv,c,3);if(n>=0&&f[n]<65535){const a=cx(n)-u.x,b=cz(n)-u.z,l=hyp(a,b)||1;return[a/l,b/l,dd]}u.noway=1;return[dx/dd,dz/dd,dd]}
   u.noway=0;
@@ -158,7 +168,7 @@ function drop1(b){b.gone=1;G.blds.splice(G.blds.indexOf(b),1);G.bg[b.cy*N+b.cx]=
 function toGate(b){const k=gateFit(b),p=b.p;if(!k||!pay(p,BLDS[k].m,BLDS[k].e*p.em))return null;const x=b.cx-(k==='gate'?1:0),y=b.cy-(k==='gate'?0:1);G.hold=1;for(let i=0;i<3;i++)drop1(G.bg[(y+(k==='gate'?0:i))*N+x+(k==='gate'?i:0)]);const g=addBuilding(k,p,x,y);G.hold=0;rebuildNav();recount();emit('place',{x:g.x,z:g.z,p});return g}
 function toTower(b){const p=b.p;if(!solid(p,b.cx,b.cy)||!pay(p,BLDS.wtower.m,BLDS.wtower.e*p.em))return null;G.hold=1;drop1(b);const g=addBuilding('wtower',p,b.cx,b.cy);G.hold=0;rebuildNav();recount();emit('place',{x:g.x,z:g.z,p});return g}
 const shut=(u,c)=>{const b=G.bg[c];return b&&b.d.gate&&b.p!==u.p?b:null};
-function unstick(u){const c=cellOf(u.x,u.z);if(!passable(u.d.mv,c)){const n=nearPass(u.d.mv,c);if(n>=0){u.x=u.px=cx(n);u.z=u.pz=cz(n)}}}
+function unstick(u){const c=cellOf(u.x,u.z);if(!passable(depthOf(u.d.nv,c),c)){const n=nearPass(u.d.nv,c);if(n>=0){u.x=u.px=cx(n);u.z=u.pz=cz(n)}}}
 function sell(b){if(!b.p||b.d.civ||b.k==='hq')return;b.p.res.met+=(b.d.m||0)*.5*b.hp/b.max;killB(b,null,true)}
 function killB(b,by,sold){if(b.gone)return;
   if(b.bridge){b.hp=0;rebuildNav();emit('boom',{x:b.x,z:b.z,s:4,big:1});const s=new Set(b.cells);for(const u of[...G.units])if(u.d.mv===0&&s.has(cellOf(u.x,u.z)))kill(u,by);const h=G.players[0];if(h&&h.human)say(h,'A bridge is down',b.x,b.z);return}
@@ -187,7 +197,7 @@ const has=(p,k)=>!k||(p.cnt[k]||0)>0;
 
 /* ---------- units ---------- */
 function mkUnit(k,p,x,z){const d=UNITS[k],t=p.A.trait,h=p.tech[d.cat],m=s=>(t.cat===d.cat&&t.stat===s?t.m:1)*(s==='hp'?1+.18*h[1]:s==='dmg'?1+.15*h[0]:s==='sp'?1+.1*h[2]:s==='rng'?1+.04*h[0]:1);
-  const u={id:G.id++,k,d,p,x,z,px:x,pz:z,a:0,pa:0,ta:0,pta:0,y:0,hp:d.hp*m('hp'),max:d.hp*m('hp'),sp:d.sp*m('sp'),dmg:(d.dmg||0)*m('dmg'),rng:(d.rng||0)*m('rng'),arm:d.arm,cd:0,o:{t:'idle'},tg:null,stuck:0,xp:0,rank:0,moving:0,drop:0,landT:-9,val:0,hov:0,back2:null,sw:undefined,bt:null,pace:0,claim:0,perch:0,gb:null,gbT:0,fx:0,fz:0,cvT:0,cop:null,sneak:0,st0:'normal',copT:0,cp:null,cs:-1,cso:null,csT:0,csL:0,csIn:0,dash:0,st:'normal',fm:'',fp:0,hb:null,life:0,drT:0,scout:0,run:0,fixer:0,aid:null,aidT:0,adrift:0,sarT:0,sarB:null,sarX:0,sarZ:0,para:0,team:0,wake:0,pose:0,pm:'auto',psT:0,stl:0,gait:0,wk:(G.id*1.7)%6.283,pz2:0,px0:x,pz0:z,jam:0,ws:0,avA:0,avK:1,sq:0,jx:0,jz:0,
+  const u={id:G.id++,k,d,p,x,z,px:x,pz:z,a:0,pa:0,ta:0,pta:0,y:0,hp:d.hp*m('hp'),max:d.hp*m('hp'),sp:d.sp*m('sp'),dmg:(d.dmg||0)*m('dmg'),rng:(d.rng||0)*m('rng'),arm:d.arm,cd:0,o:{t:'idle'},tg:null,stuck:0,xp:0,rank:0,moving:0,drop:0,landT:-9,val:0,hov:0,back2:null,sw:undefined,bt:null,pace:0,claim:0,perch:0,gb:null,gbT:0,fx:0,fz:0,cvT:0,cop:null,sneak:0,st0:'normal',copT:0,cp:null,cs:-1,cso:null,csT:0,csL:0,csIn:0,dash:0,st:'normal',fm:'',fp:0,hb:null,life:0,drT:0,scout:0,run:0,fixer:0,aid:null,aidT:0,adrift:0,sarT:0,sarB:null,sarX:0,sarZ:0,para:0,need:0,nb:null,apron:0,team:0,wake:0,pose:0,pm:'auto',psT:0,stl:0,gait:0,wk:(G.id*1.7)%6.283,pz2:0,px0:x,pz0:z,jam:0,ws:0,avA:0,avK:1,sq:0,jx:0,jz:0,
     load:0,res:null,job:null,want:null,ref:null,back:0,wt:0,cargo:null,ammo:0,fly:0,sv:0,bc:-1,vw:null,wkv:null,home:null,pad:0,ext:0,rl:0,bank:0,los:undefined,noway:0,vx:0,vz:0,lx:undefined,lz:undefined,ax:undefined,az:undefined,shotT:-99,hitT:-99,dead:0,boarded:0,py:0,
     ez:1,wz:0,hT:-99,fT:-99,fS:0,fK:'', // only for the picture: at ease, at work, last treatment, last shot
     flr:d.flr||0,flX:0,sd:1,isB:0,isN:0,gone:0,w:0,h:0,gv:0,gk:-9,mvT:-99,rx:x,rz:z,ix:0,ry:0,gy:undefined,rb:0,odo:0,show:false};
@@ -196,17 +206,25 @@ function mkUnit(k,p,x,z){const d=UNITS[k],t=p.A.trait,h=p.tech[d.cat],m=s=>(t.ca
 function spawnNear(k,p,x,z){const mv=UNITS[k].mv;let c=nearPass(mv,cellOf(x,z),30);const u=mkUnit(k,p,c<0?x:mv===3?x:cx(c)+(G.R()-.5),c<0?z:mv===3?z:cz(c)+(G.R()-.5));return u;}
 function kill(u,by){if(u.dead)return;if(by)judge(u,by);u.dead=1;u.hp=0;u.p.pop--;u.p.lost++;if(!u.d.mv&&u.arm!=='inf')pit(u.x,u.z);if(u.cargo)for(const c of u.cargo.filter(c=>!c.dead)){if(u.arm==='air'&&c.arm==='inf'&&!u.p.dead&&u.y>3&&G.R()<.45){const a=G.R()*6.28;jump(c,u,u.x+DM.cos(a)*5,u.z+DM.sin(a)*5);continue}if(u.arm==='ship'&&c.arm==='inf'&&!u.p.dead&&G.R()<.55){overboard(c,u);continue}c.dead=1;u.p.pop--}
   emit(u.arm==='inf'?'die':u.d.tiny?'pop':'boom',{x:u.x,y:u.y,z:u.z,s:u.d.r,u,px:by?by.x:u.x,pz:by?by.z:u.z,w:by&&by.d?(by.d.wh||by.d.w):''});
-  if(u.d.crew&&!u.p.dead&&!u.over){const[ck,n]=u.d.crew,air=u.arm==='air';let s=0,sea=0;for(let i=0;i<n;i++)if(G.R()<(air?.55:.7)){const a=G.R()*6.28,r=air?G.R()*2:u.d.r+1+G.R()*2.5,x=clamp(u.x+DM.cos(a)*r,3,WORLD-3),z=clamp(u.z+DM.sin(a)*r,3,WORLD-3),wet=G.T[cellOf(x,z)]===1&&!G.gp[cellOf(x,z)],w=wet||air?mkUnit(ck,u.p,x,z):spawnNear(ck,u.p,x,z);w.hp=w.max*(wet?.5:.7);s++;if(air){w.val=1;w.y=w.py=Math.max(3,u.y);w.para=1;const c=wet?nearPass(0,cellOf(x,z),8):-1;w.jx=c<0?x:cx(c);w.jz=c<0?z:cz(c);if(wet&&c<0)sea++}else if(wet){w.adrift=1;sea++}}
+  if(u.d.crew&&!u.p.dead&&!u.over){const[ck,n]=u.d.crew,air=u.arm==='air';let s=0,sea=0;for(let i=0;i<n-u.need;i++)if(G.R()<(air?.55:.7)){const a=G.R()*6.28,r=air?G.R()*2:u.d.r+1+G.R()*2.5,x=clamp(u.x+DM.cos(a)*r,3,WORLD-3),z=clamp(u.z+DM.sin(a)*r,3,WORLD-3),wet=G.T[cellOf(x,z)]===1&&!G.gp[cellOf(x,z)],w=wet||air?mkUnit(ck,u.p,x,z):spawnNear(ck,u.p,x,z);w.hp=w.max*(wet?.5:.7);s++;if(air){w.val=1;w.y=w.py=Math.max(3,u.y);w.para=1;const c=wet?nearPass(0,cellOf(x,z),8):-1;w.jx=c<0?x:cx(c);w.jz=c<0?z:cz(c);if(wet&&c<0)sea++}else if(wet){w.adrift=1;sea++}}
     if(s)say(u.p,(ck==='pilot'?s>1?s+' airmen':'Pilot':s>1?s+' survivors':'Survivor')+(sea?' in the water. A rescue helicopter or boat can save them':air?' bailed out. Send a team or a helicopter to bring them home':' ashore'),u.x,u.z,'warn')}
   if(by&&by.p!==u.p){by.p.kills++;if(by.xp!==undefined){by.xp+=u.d.m;const need=by.d.m*(by.rank?7:3);if(by.rank<2&&by.xp>need){by.rank++;by.max*=1.25;by.hp=Math.min(by.max,by.hp+by.max*.4);by.dmg*=1.25;emit('rank',{x:by.x,z:by.z,y:by.y})}}}}
 function overboard(c,u){const a=G.R()*6.28,r=u.d.r+1+G.R()*3;c.boarded=0;c.sarB=null;c.x=c.px=clamp(u.x+DM.cos(a)*r,3,WORLD-3);c.z=c.pz=clamp(u.z+DM.sin(a)*r,3,WORLD-3);c.y=c.py=0;c.o={t:'idle'};c.tg=null;c.hp=Math.max(1,c.hp*.5);const k=cellOf(c.x,c.z);if(G.T[k]===1&&!G.gp[k])c.adrift=c.d.mv===2?0:1;else unstick(c);G.units.push(c)}
 // crews: a finished boat, ship or aircraft waits at its yard until the people who run it have come aboard
 const crewFree=(p,ck)=>G.units.filter(u=>u.p===p&&u.k===ck&&!u.dead&&!u.para&&!u.boarded&&!u.perch&&!u.adrift&&!u.val&&u.st!=='hold'&&(u.o.t==='idle'||u.o.t==='aid'||u.o.t==='report'));
-const crewDue=(p,ck)=>{let n=0;for(const t of['hangar','aero','nav'])for(const q of p.que[t]){const c=UNITS[q.k].crew;if(c&&c[0]===ck)n+=c[1]}return n};
+const crewDue=(p,ck)=>{let n=0;for(const t of['hangar','aero','nav'])for(const q of p.que[t]){const c=UNITS[q.k].crew;if(c&&c[0]===ck)n+=c[1]}for(const u of G.units)if(u.p===p&&u.need&&!u.dead&&u.d.crew[0]===ck)n+=u.need;return n};
 function crewUp(p,ck){{const Q=p.que.inf;let at=1;for(let i=1;i<Q.length;i++)if(Q[i].k===ck&&at<=crewDue(p,ck)){if(i>at)Q.splice(at,0,Q.splice(i,1)[0]);at++}}let n=crewDue(p,ck)-G.units.reduce((c,u)=>c+(u.p===p&&u.k===ck&&!u.dead&&!u.boarded&&!u.adrift&&!u.val&&u.st!=='hold'?1:0),0)-p.que.inf.filter(q=>q.k===ck).length;if(n<=0||!allowed(p,ck))return 0;n=Math.min(n,12);for(let i=0;i<n;i++)p.que.inf.splice(Math.min(1+i,p.que.inf.length),0,{k:ck,f:0});return n}
 function crewed(p,k,bs){const[ck,n]=UNITS[k].crew,L=crewFree(p,ck);let b=null,at=null,bd=1e9;for(const x of bs){const c=L.filter(u=>edist(u,x)<3.4);if(c.length>=n)return[x,c.slice(0,n)];let d=x.primary?-50:0;const s=L.map(u=>hyp(u.x-x.x,u.z-x.z)).sort((a,b)=>a-b).slice(0,n);d+=s.length?s.reduce((a,b)=>a+b,0)/s.length:0;if(d<bd){bd=d;b=x}}
   if(b&&(G.tick%15)===0)for(const u of L.sort((x,y)=>hyp(x.x-b.x,x.z-b.z)-hyp(y.x-b.x,y.z-b.z)).slice(0,n)){if(u.o.t!=='report'||u.o.e!==b){u.o={t:'report',e:b,T:G.t};u.los=undefined}else u.o.T=G.t}
   if(L.length<n&&G.t>(p.crT||0)){p.crT=G.t+6;crewUp(p,ck)}return null}
+// Aircraft roll out empty. Their pilots run over from the barracks and climb in; until then the machine stays where it is
+function pilotsTo(p){let S=null;for(const a of G.units){if(a.p!==p||!a.need||a.dead)continue;const ck=a.d.crew[0];S=S||crewFree(p,ck).filter(u=>u.o.t!=='report');let n=a.need;for(const u of G.units)if(u.p===p&&u.o.t==='report'&&u.o.e===a&&!u.dead)n--;
+    while(n>0&&S.length){let b=0,bd=1e9;S.forEach((u,i)=>{const d=hyp(u.x-a.x,u.z-a.z);if(d<bd){bd=d;b=i}});const u=S.splice(b,1)[0];u.o={t:'report',e:a,T:G.t};u.los=undefined;u.tg=null;n--}
+    if(n>0&&G.t>(p.crT||0)){p.crT=G.t+6;crewUp(p,ck)}}}
+function runTo(u,dt){const e=u.o.e,b=e.d.plane&&e.home&&!e.home.gone?e.home:null;if(!e.need){u.o={t:'idle'};return}const dx=e.x-u.x,dz=e.z-u.z,l=hyp(dx,dz)||1;
+  if(!u.apron&&!(b?edist(u,b)<1.7:l<e.d.r+1.6)){go(u,b?{x:b.x,z:b.z,key:'b'+b.id,b}:{x:e.x,z:e.z,key:'c'+cellOf(e.x,e.z)},dt);return}
+  u.apron=1;u.moving=1;u.pose=0;const s=Math.min(l,u.sp*1.15*dt);u.x+=dx/l*s;u.z+=dz/l*s;u.a=DM.atan2(dz,dx);if(l>.9)return; // the last steps go across the apron
+  u.dead=1;u.p.pop--;e.need--;emit('board',{x:e.x,z:e.z,u:e});if(!e.need){if(!e.d.plane){const h=e.nb,B=h&&!h.gone?h:null,r=B&&B.rally||{x:e.x+(G.R()-.5)*6,z:e.z+5};e.ax=e.x;e.az=e.z;orderMove([e],r.x+(G.R()-.5)*4,r.z+(G.R()-.5)*4,true)}e.nb=null}}
 // out of the door: drift down under a parachute to a landing spot
 function jump(c,a,x,z){c.boarded=0;c.perch=0;c.x=c.px=a.x;c.z=c.pz=a.z;c.y=c.py=Math.max(3,a.y-.8);c.a=c.pa=a.a;c.para=1;c.jx=clamp(x,3,WORLD-3);c.jz=clamp(z,3,WORLD-3);c.o={t:'idle'};c.tg=null;c.dead=0;G.units.push(c)}
 function falling(u,dt){u.y-=2.6*dt;u.moving=0;const x=u.jx-u.x,z=u.jz-u.z,l=hyp(x,z);if(l>.1){const s=Math.min(l,4.8*dt);u.x+=x/l*s;u.z+=z/l*s;u.a+=clamp(angd(u.a,DM.atan2(z,x)),-dt,dt)}
@@ -216,11 +234,11 @@ function para(u,dt){const o=u.o,dd=hyp(o.x-u.x,o.z-u.z);if(!o.j&&dd<(u.d.orbit?4
   o.w-=dt;if(o.w>0)return;o.w=u.d.orbit?.12:.42;const i=u.cargo.findIndex(c=>c.arm==='inf');if(i<0){orderMove([u],o.hx,o.hz);return}const c=u.cargo.splice(i,1)[0],k=o.n++,a=k*2.4,r=.6+1.25*Math.sqrt(k);jump(c,u,o.x+DM.cos(a)*r,o.z+DM.sin(a)*r)}
 // bring a downed airman out: carriers pick them up, everyone else walks them home
 function orderExtract(us,e){let n=0;for(const u of us){if(u===e||u.d.plane||u.d.orbit||u.d.mv===1||u.adrift||u.para)continue;const air=u.d.mv===3;if(u.d.carry&&(air||!e.adrift)&&loadOf(u)<u.d.carry){if(!n||!e.aid||e.aid.dead||e.aid.o.e!==e)e.aid=u;u.o={t:'sar',e,hx:u.x,hz:u.z,home:null,w:0,solo:!u.d.sar};u.los=undefined;n++}else if(!air&&!e.adrift&&!u.d.haul){u.o={t:'extract',e};u.los=undefined;n++}}return n}
-function extract(u,dt){const e=u.o.e;if(!lost(u.p,e)||e.adrift){u.o={t:'idle'};return}const c=nearPass(u.d.mv,cellOf(e.x,e.z),5);if(hyp(e.x-u.x,e.z-u.z)>2.8+u.d.r){if(c<0){u.o={t:'idle'};return}go(u,{x:cx(c),z:cz(c),key:'c'+c},dt);return}
+function extract(u,dt){const e=u.o.e;if(!lost(u.p,e)||e.adrift){u.o={t:'idle'};return}const c=nearPass(u.d.nv,cellOf(e.x,e.z),5);if(hyp(e.x-u.x,e.z-u.z)>2.8+u.d.r){if(c<0){u.o={t:'idle'};return}go(u,{x:cx(c),z:cz(c),key:'c'+c},dt);return}
   goHome(e);const b=e.o.e,T=G.units.filter(q=>q.p===u.p&&q.o.t==='extract'&&q.o.e===e),s=Math.min(e.sp,...T.map(q=>q.sp));if(!b){u.o={t:'idle'};return}orderMove(T,b.x,b.z+b.h*CS/2+5,true);for(const q of[...T,e])q.pace=s;say(u.p,'We have the pilot. Heading home',e.x,e.z,'ready')}
 function sarGround(u,dt){const o=u.o;if(o.home){const h=o.home;if(!alive(h)||h.p!==u.p){u.o={t:'idle'};return}if(edist(u,h)<3.2){for(const c of u.cargo)c.val=0;say(u.p,'Pilot home and ready to fly again',h.x,h.z,'ready');const x=o.hx,z=o.hz;unload(u);orderMove([u],x,z);return}go(u,{x:h.x,z:h.z,key:'b'+h.id,b:h},dt);return}
   const e=o.e;if(!lost(u.p,e)||e.adrift){u.o={t:'idle'};return}if(hyp(e.x-u.x,e.z-u.z)<2.2+u.d.r){e.boarded=1;e.o={t:'idle'};u.cargo.push(e);let b=null,bd=1e9;for(const x of G.blds)if(x.p===u.p&&x.done>=1&&(x.k==='hospital'||x.k==='hq'||x.k==='hangar'||x.k==='aero')){const d=hyp(x.x-u.x,x.z-u.z);if(d<bd){bd=d;b=x}}if(b){o.home=b;u.los=undefined}else u.o={t:'idle'};return}
-  const c=nearPass(u.d.mv,cellOf(e.x,e.z),5);if(c<0){u.o={t:'idle'};return}go(u,{x:cx(c),z:cz(c),key:'c'+c},dt)}
+  const c=nearPass(u.d.nv,cellOf(e.x,e.z),5);if(c<0){u.o={t:'idle'};return}go(u,{x:cx(c),z:cz(c),key:'c'+c},dt)}
 function goHome(w){let b=null,bd=1e9;for(const x of G.blds)if(x.p===w.p&&(x.k==='hangar'||x.k==='aero'||x.k==='hq')){const d=hyp(x.x-w.x,x.z-w.z);if(d<bd){bd=d;b=x}}if(b){w.o={t:'home',e:b};w.los=undefined}}
 // a barrier only helps against fire from its far side
 function shield(e,by){const h=cellOf(e.x,e.z);if(!G.wc[h]&&!G.wb[h]||!by||by.x===undefined)return 0;const dx=by.x-e.x,dz=by.z-e.z,l=hyp(dx,dz)||1;for(const q of[1.5,2.6]){const k=G.cm[cellOf(e.x+dx/l*q,e.z+dz/l*q)];if(k)return k}
@@ -293,10 +311,10 @@ function slots(us,x,z){const out=[],H=new Map(),W={},hk=(a,b)=>(a/6|0)*4096+(b/6
   const clear=(a,b,l)=>{for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const L=H.get(hk(a+i*6,b+j*6));if(L)for(const q of L)if(hyp(q[0]-a,q[1]-b)<q[2]+l+.25)return false}return true};
   for(const u of us){const l=u.d.hl,sp=l*2+(u.arm==='inf'?.75:.4),w=W[sp]||(W[sp]={r:0,i:0,j:0});let s=null;
     while(!s&&w.r<70){const r=w.r,i=w.i,j=w.j;if(++w.i>r){w.i=-r;if(++w.j>r){w.r++;w.i=w.j=-w.r}}if(Math.max(Math.abs(i),Math.abs(j))!==r)continue;const a=x+i*sp,b=z+j*sp;
-      if(a<2||b<2||a>WORLD-2||b>WORLD-2||u.d.mv!==3&&!passable(u.d.mv,cellOf(a,b))||!clear(a,b,l))continue;s=[a,b]}
+      if(a<2||b<2||a>WORLD-2||b>WORLD-2||u.d.mv!==3&&!passable(u.d.nv,cellOf(a,b))||!clear(a,b,l))continue;s=[a,b]}
     s=s||[x,z];out.push(s);const k=hk(s[0],s[1]);H.has(k)?H.get(k).push([s[0],s[1],l]):H.set(k,[[s[0],s[1],l]]);far=Math.max(far,hyp(s[0]-x,s[1]-z))}
   return[out,far+1.5];}
-function orderMove(us,x,z,attack){const by={};if(us.length>2&&us.some(u=>u.fm)){const g={};for(const u of us)if(u.fm&&!u.d.plane&&!u.d.orbit)(g[u.d.mv]=g[u.d.mv]||[]).push(u);const k=new Set();for(const m in g)if(g[m].length>2&&orderForm(g[m],x,z,attack))g[m].forEach(u=>k.add(u));us=us.filter(u=>!k.has(u))}for(const u of us)(by[u.d.mv]=by[u.d.mv]||[]).push(u);
+function orderMove(us,x,z,attack){const by={};if(us.length>2&&us.some(u=>u.fm)){const g={};for(const u of us)if(u.fm&&!u.d.plane&&!u.d.orbit)(g[u.d.nv]=g[u.d.nv]||[]).push(u);const k=new Set();for(const m in g)if(g[m].length>2&&orderForm(g[m],x,z,attack))g[m].forEach(u=>k.add(u));us=us.filter(u=>!k.has(u))}for(const u of us)(by[u.d.nv]=by[u.d.nv]||[]).push(u);
   for(const m in by){const g=by[m].sort((a,b)=>b.max-a.max);let tx=x,tz=z;if(+m!==3){const c=nearPass(+m,cellOf(x,z),40);if(c<0)continue;if(c!==cellOf(x,z)){tx=cx(c);tz=cz(c)}}
     const[s,gr]=slots(g,tx,tz),key='c'+cellOf(tx,tz);
     g.forEach((u,i)=>{u.o={t:attack?'amove':'move',x:s[i][0],z:s[i][1],key,gx:tx,gz:tz,gr};u.tg=null;u.los=undefined;u.stuck=0;u.job=null;u.back=0;u.pace=0})}}
@@ -307,10 +325,10 @@ function halt(u){u.o={t:'idle'};u.tg=null;u.los=undefined;u.stuck=0;u.pace=0;if(
 function orderHaul(us,n){for(const u of us)if(u.d.haul){if(u.res&&u.res!==n.k)u.load=0;u.job=n;u.want=n.k;u.wish=null;u.pkT=0;u.o={t:'haul'};u.los=undefined}}
 function orderFix(us,e){for(const u of us)if(u.k==='eng'){u.o={t:'fix',e};u.los=undefined}}
 const load1=u=>u.arm==='inf'?1:6,loadOf=a=>a.cargo.reduce((n,u)=>n+load1(u),0);
-const canBoard=(a,u)=>a.isB?!!a.cargo&&u.arm==='inf'&&!!u.d.dmg&&!u.d.arc:a.cargo&&u!==a&&u.d.mv!==3&&u.d.mv!==1&&!u.d.carry&&(u.arm==='inf'||a.d.lift);
+const canBoard=(a,u)=>a.need?false:a.isB?!!a.cargo&&u.arm==='inf'&&!!u.d.dmg&&!u.d.arc:a.cargo&&u!==a&&u.d.mv!==3&&u.d.mv!==1&&!u.d.carry&&(u.arm==='inf'||a.d.lift);
 function orderBoard(us,a){if(a.d.mv===1)pickUp(us.filter(u=>canBoard(a,u)),a);for(const u of us)if(canBoard(a,u)){u.o={t:'board',e:a};u.los=undefined;u.job=null}}
 function dropOff(a){if(a.d.mv===1){if(a.cargo.length)orderLand([a],a.x,a.z);return}if(a.d.orbit){orderPara([a],a.x+DM.cos(a.a)*14,a.z+DM.sin(a.a)*14);return}if(a.d.mv===3){a.drop=1;a.o={t:'idle'}}else unload(a)}
-function unload(a){if(!a.cargo)return;for(const u of a.cargo)u.perch=0;if(a.d.mv===3&&a.cargo.some(u=>nearPass(u.d.mv,cellOf(a.x,a.z),5)<0)){say(a.p,'Cannot land here',a.x,a.z,'warn');return}
+function unload(a){if(!a.cargo)return;for(const u of a.cargo)u.perch=0;if(a.d.mv===3&&a.cargo.some(u=>nearPass(u.d.nv,cellOf(a.x,a.z),5)<0)){say(a.p,'Cannot land here',a.x,a.z,'warn');return}
   for(const u of a.cargo){const w=u.arm==='inf'?3:6;u.x=u.px=a.x+(G.R()-.5)*w;u.z=u.pz=a.z+(G.R()-.5)*w;u.y=0;u.o={t:'idle'};u.tg=null;G.units.push(u);unstick(u)}a.cargo=[]}
 // an infantry team of three or more can send up one small drone; each operator needs time to recharge
 const teamOf=us=>us.filter(u=>u.arm==='inf'&&!u.perch&&!u.val&&u.k!=='spy');
@@ -353,30 +371,35 @@ function take(p,a,b,v){const x=Math.min(p.res[a],v);p.res[a]-=x;v-=x;if(v>0)p.re
 function pay(p,m,e){if(pool(p,'M')<m||pool(p,'E')<e)return false;take(p,'met','rem',m);take(p,'oil','ura',e);return true}
 const defOf=k=>UNITS[k]||BLDS[k];
 const queOf=k=>{const u=UNITS[k];return u?(u.cat==='air'?u.bld:u.cat):BLDS[k].tab};
-function allowed(p,k){const d=defOf(k);if(BLDS[k])return has(p,'hq')&&(has(p,d.req)||k==='grid'&&p.wind>0);return has(p,d.bld)&&has(p,d.req)}
+function allowed(p,k){const d=defOf(k);if(BLDS[k])return has(p,'hq')&&(has(p,d.req)||k==='grid'&&p.wind>0);return has(p,d.bld)&&has(p,d.req)&&(!d.deep||deepYard(p))}
+const deepYard=p=>G.blds.some(b=>b.p===p&&b.k==='dockyard'&&b.done>=1&&deepBy(b));
 function enqueue(p,k,n=1){if(!allowed(p,k))return false;const q=p.que[queOf(k)];if(BLDS[k]&&q.length>=queueMax(p))return false;for(let i=0;i<n&&q.length<60;i++)q.push({k,f:0});if(UNITS[k]&&UNITS[k].crew){const c=UNITS[k].crew[0],a=crewUp(p,c);if(a&&p.human)say(p,(c==='crew'?a>1?a+' boat crews':'A boat crew':a+' '+c+(a>1?'s':''))+' added to training',null,null,'ready')}return true}
 function cancel(p,k){const t=queOf(k),q=p.que[t];let i=q.length-1;while(i>=0&&(q[i].k!==k||q[i].f>=1))i--;if(i<0)i=q.findIndex(o=>o.k===k);if(i<0)return;const it=q[i],d=defOf(k);p.res.met+=d.m*it.f;p.res.oil+=d.e*it.f*p.em;q.splice(i,1);if(BLDS[k])nextReady(p,t)}
-function produce(p,dt){
+function produce(p,dt){if(G.tick%15===p.i%15)pilotsTo(p);
   for(const t in p.que){const q=p.que[t];p.stall[t]='';if(!q.length)continue;const it=BLDS[q[0].k]?q.find(o=>o.f<1):q[0];if(!it)continue;const d=defOf(it.k);
     if(!allowed(p,it.k)){p.stall[t]='No production building';continue}
     if(it.f>=1){if(finish(p,it.k))q.shift();else if(d.crew){const c=d.crew,h=crewFree(p,c[0]).length;p.stall[t]=h>=c[1]?'Crew on the way':'Needs '+crewWord(...c)+(allowed(p,c[0])?'':'. Build '+(has(p,'barracks')?BLDS[UNITS[c[0]].req].n:'a barracks').toLowerCase())}continue}
     const n=(UNITS[it.k]?p.rate[d.bld]||0:1+.57*((p.rate.hq||1)-1))*p.boost;
     if(UNITS[it.k]&&p.pop>=p.cap){p.stall[t]='Population limit';if(p.human&&G.t-(p.popT||-99)>25){p.popT=G.t;say(p,'Population limit reached. Secure more towns',null,null,'warn')}continue}
-    if(d.plane){const pads=(p.cnt.aero||0)*6;if(G.units.reduce((c,u)=>c+(u.p===p&&u.d.plane?1:0),0)>=pads){p.stall[t]='Aerodrome full';continue}}
+    if(d.mv===3&&(d.bld==='aero'||d.bld==='hangar')){const[n,m]=airRoom(p,d.bld);if(n>=m){p.stall[t]=BLDS[d.bld].n+' full, '+n+' of '+m;continue}}
     const f=Math.min(1-it.f,dt*n*(p.low?.35:1)*(p.human?1:p.diff)/(d.t*PACE));
     if(pay(p,d.m*f,d.e*f*p.em)){it.f=it.f+f>.9999?1:it.f+f;if(it.f>=1&&BLDS[it.k]){nextReady(p,t);say(p,d.n+' ready to place',null,null,'ready')}}else p.stall[t]=pool(p,'M')<d.m*f?'Need metal':'Need energy';
   }}
-function finish(p,k){const d=UNITS[k],bs=G.blds.filter(b=>b.p===p&&b.k===d.bld&&b.done>=1);if(!bs.length)return false;let b;
-  if(d.crew){const c=crewed(p,k,bs);if(!c)return false;b=c[0];for(const m of c[1]){m.dead=1;p.pop--}}else{p.rr=(p.rr||0)+1;b=bs.find(b=>b.primary)||bs[p.rr%bs.length]}let u;
-  if(d.plane){u=mkUnit(k,p,b.x,b.z);u.home=null;u.fly=0;setPad(u)}
+function finish(p,k){const d=UNITS[k],bs=G.blds.filter(b=>b.p===p&&b.k===d.bld&&b.done>=1&&(!d.deep||deepBy(b)));if(!bs.length)return false;let b;
+  if(d.crew&&d.mv!==3){const c=crewed(p,k,bs);if(!c)return false;b=c[0];for(const m of c[1]){m.dead=1;p.pop--}}else{p.rr=(p.rr||0)+1;b=bs.find(b=>b.primary)||bs[p.rr%bs.length]}let u;
+  if(d.plane){u=mkUnit(k,p,b.x,b.z);u.home=null;u.fly=0;u.need=d.crew?d.crew[1]:0;setPad(u)}
+  else if(d.mv===3&&d.crew){const n=G.units.reduce((n,q)=>n+(q.nb===b&&q.need&&!q.dead?1:0),0),x=b.x-3.6+(n%4)*3.4,z=b.z+b.h*CS/2+2.6+(n>>2)*3.4,c=nearPass(0,cellOf(clamp(x,4,WORLD-4),clamp(z,4,WORLD-4)),12);u=mkUnit(k,p,c<0?x:cx(c),c<0?z:cz(c));u.y=u.py=0;u.a=u.pa=1.57;u.need=d.crew[1];u.nb=b}
   else{const fy=b.k==='factory';u=fy?spawnNear(k,p,b.x+b.w*CS/2+1.2,b.z+(G.R()-.5)*2):spawnNear(k,p,b.x+(d.mv===3?0:(G.R()-.5)*3),b.z+b.h*CS/2+1.5);if(fy)u.a=u.pa=u.ta=u.pta=0;if(d.mv===3){u.x=u.px=b.x+(b.k==='hangar'?1.9:0);u.z=u.pz=b.z}
     if(d.haul){u.o={t:'haul'}}else{if(d.mv===1)emit('launch',{x:u.x,z:u.z,u});const r=b.rally||{x:b.x+(G.R()-.5)*6,z:b.z+b.h*CS/2+7};orderMove([u],r.x+(G.R()-.5)*4,r.z+(G.R()-.5)*4,true)}}
   emit('door',{x:b.x,z:b.z,b});p.made++;if(p.human)emit('made',{k,to:p.i});return true;}
 const PARK=.95; // jets stand at an angle, so noses and tails do not touch
 function setPad(u){const bs=G.blds.filter(b=>b.p===u.p&&b.k==='aero'&&b.done>=1);
-  for(const b of bs)for(let s=0;s<6;s++)if(!G.units.some(o=>o!==u&&!o.dead&&o.home===b&&o.pad===s)){u.home=b;u.pad=s;if(!u.fly){[u.x,u.z]=padPos(b,s);u.px=u.x;u.pz=u.z;u.a=u.pa=PARK}return true}
+  for(const b of bs)for(let s=0;s<padsOf(b);s++)if(!G.units.some(o=>o!==u&&!o.dead&&o.home===b&&o.pad===s)){u.home=b;u.pad=s;if(!u.fly){[u.x,u.z]=padPos(b,s);u.px=u.x;u.pz=u.z;u.a=u.pa=PARK}return true}
   u.home=null;return false;}
-const padPos=(b,s)=>[b.x-4+(s%3)*4,b.z-1.7+(s/3|0)*4.2];
+// parking: two rows of 3, 4 or 5 places by level. [aircraft we have, aircraft we have room for]
+const padsOf=b=>4+2*Math.min(3,b.lvl||1);
+function airRoom(p,k){let n=0,m=0;for(const b of G.blds)if(b.p===p&&b.k===k&&b.done>=1)m+=padsOf(b);for(const u of G.units)if(u.p===p&&u.d.mv===3&&u.d.bld===k&&!u.dead)n++;return[n,m]}
+const padPos=(b,s)=>{const c=padsOf(b)/2,q=[4,3,2.45][c-3];return[b.x-.25*(c-3)+(s%c-(c-1)/2)*q,b.z-1.7+(s/c|0)*4.2]};
 
 function haul(u,dt){const p=u.p;
   if(u.back){ // carrying a load home
@@ -423,7 +446,7 @@ function steer(u,dx,dz,s,dd){const d=u.d,air=d.mv===3,look=(d.arm==='ship'?6:1.4
       if(Math.abs(rv)<v*.5){if(o.d.mass>d.mass*1.2||o.d.mass>d.mass*.8&&o.id>u.id)k=Math.min(k,Math.max(.3,.35+gap/look*.6));continue}}
     else if(o.p===u.p&&o.d.mass*3<d.mass&&o.o.t==='idle')continue; // they will step aside
     if(gap<best){best=gap;const side=o.moving&&Math.abs(l)<w*.7?-1:l>0?-1:l<0?1:u.id&1?1:-1;ang=side*Math.min(1.15,DM.atan2(w-l*-side,Math.max(gap+d.hl*.5,.8)))}}
-  if(ang&&!air){const p=d.hl+1.4,free=t=>{const C=DM.cos(t),S=DM.sin(t);return passable(d.mv,cellOf(clamp(u.x+(dx*C-dz*S)*p,1,WORLD-1),clamp(u.z+(dx*S+dz*C)*p,1,WORLD-1)))};if(!free(ang)){if(free(-ang))ang=-ang;else{ang=0;k=Math.min(k,.5)}}}
+  if(ang&&!air){const p=d.hl+1.4,mv=depthOf(d.nv,cellOf(u.x,u.z)),free=t=>{const C=DM.cos(t),S=DM.sin(t);return passable(mv,cellOf(clamp(u.x+(dx*C-dz*S)*p,1,WORLD-1),clamp(u.z+(dx*S+dz*C)*p,1,WORLD-1)))};if(!free(ang)){if(free(-ang))ang=-ang;else{ang=0;k=Math.min(k,.5)}}}
   u.avA=ang;u.avK=k}
 function go(u,g,dt){let[dx,dz,dd]=heading(u,g);u.moving=1;let s=u.sp;if(u.arm==='inf'&&u.pm!=='auto'&&u.pose)s*=u.pose===2&&!(G.T[cellOf(u.x,u.z)]===1)?.35:u.pose===1?.65:1;
   const pc=u.o.t==='form'?u.fp:u.pace;if(pc&&s>pc&&!u.dash)s=pc;if(u.dash)s*=1.2;
@@ -435,7 +458,7 @@ function go(u,g,dt){let[dx,dz,dd]=heading(u,g);u.moving=1;let s=u.sp;if(u.arm===
   if(u.d.ac){s=u.gv=Math.min(s,(G.tick-u.gk>2?0:u.gv)+u.d.ac*dt);u.gk=G.tick;u.mvT=G.t} // engines need a moment to pull away
   const mx=u.arm==='inf'||u.d.mv===3?dx:DM.cos(u.a)*.6+dx*.4,mz=u.arm==='inf'||u.d.mv===3?dz:DM.sin(u.a)*.6+dz*.4;
   u.vx=mx*s;u.vz=mz*s;return dd;}
-function physics(u,dt){const d=u.d,pl=!!d.plane;if(pl&&(u.fly<1||u.y<3))return;if(!u.moving&&!u.sq&&u.sv<=0&&u.wake<G.tick&&(G.tick+u.id)%3)return;let vx=u.moving?u.vx||0:0,vz=u.moving?u.vz||0:0;if(!u.moving&&u.sv>0){u.sv=Math.max(0,u.sv-1.6*u.sp/(d.hl*.8)*dt);vx=DM.cos(u.a)*u.sv;vz=DM.sin(u.a)*u.sv}
+function physics(u,dt){if(u.need)return;if(u.apron){if(u.o.t==='report')return;u.apron=0}const d=u.d,pl=!!d.plane;if(pl&&(u.fly<1||u.y<3))return;if(!u.moving&&!u.sq&&u.sv<=0&&u.wake<G.tick&&(G.tick+u.id)%3)return;let vx=u.moving?u.vx||0:0,vz=u.moving?u.vz||0:0;if(!u.moving&&u.sv>0){u.sv=Math.max(0,u.sv-1.6*u.sp/(d.hl*.8)*dt);vx=DM.cos(u.a)*u.sv;vz=DM.sin(u.a)*u.sv}
   // hulls are solid: whoever is lighter gives way, and nobody drives on into the one in front
   let sx=0,sz=0;const air=d.mv===3,big=!d.mv&&d.hw>.6,R=d.hl+(air?3.7:REACH[d.mv]),want=hyp(vx,vz);
   const a=clamp((u.x-R)/HS|0,0,HN-1),b=clamp((u.x+R)/HS|0,0,HN-1),c=clamp((u.z-R)/HS|0,0,HN-1),e=clamp((u.z+R)/HS|0,0,HN-1),U=G.units;
@@ -443,7 +466,7 @@ function physics(u,dt){const d=u.d,pl=!!d.plane;if(pl&&(u.fly<1||u.y<3))return;i
     const min=(d.hw+o.d.hw+(big&&o.d.hw>.6?.5:.08))*(1-.25*Math.max(u.sq,o.sq)),l=contact(u,o);if(l>=min)continue;o.wake=G.tick+4;const nx=HIT[0],nz=HIT[1],mine_=o.p===u.p;
     let sh=o.d.mass/(d.mass+o.d.mass);if(mine_&&o.moving!==u.moving)sh=u.moving?sh*.6:1-(1-sh)*.6;
     const pen=(min-l)*sh;sx+=nx*pen;sz+=nz*pen;const v=vx*nx+vz*nz;if(v<0){const q=v*(mine_?Math.min(1,sh*1.3):1);vx-=nx*q;vz-=nz*q}}
-  if(pl){const m=hyp(sx,sz),q=m>.2?.2/m:1;u.x+=sx*q;u.z+=sz*q;return}if(!want&&!sx&&!sz&&!u.sq&&!u.moving&&(air||passable(d.mv,cellOf(u.x,u.z)))){u.px0=u.x;u.pz0=u.z;if(!u.arm||u.arm==='inf'||air)return}
+  if(pl){const m=hyp(sx,sz),q=m>.2?.2/m:1;u.x+=sx*q;u.z+=sz*q;return}if(!want&&!sx&&!sz&&!u.sq&&!u.moving&&(air||passable(d.nv,cellOf(u.x,u.z)))){u.px0=u.x;u.pz0=u.z;if(!u.arm||u.arm==='inf'||air)return}
   // a jam that will not clear: squeeze past each other for a moment rather than stand there forever
   if(u.moving&&u.ws>.8&&!air){const adv=hyp(u.x-u.px0,u.z-u.pz0);if(adv<u.ws*dt*.2)u.sq=Math.min(u.tg?.3:1,u.sq+(u.jam=Math.min(2.5,(u.jam||0)+dt))*.02*(u.jam>1.6));else{u.jam=Math.max(0,u.jam-dt*.7);if(!u.jam)u.sq=Math.max(0,u.sq-dt)}}else if(u.sq>0)u.sq=Math.max(0,u.sq-dt);u.px0=u.x;u.pz0=u.z;
   if(!air&&d.mv!==1){const b=G.bg[cellOf(u.x,u.z)];if(b&&b.d.soft&&b.done>=1){let k=1;if(b.k==='trench')k=u.arm==='inf'?.8:.4;else if(u.arm==='inf'){k=b.p===u.p?.65:.25;if(b.p!==u.p&&u.moving&&(G.tick+u.id)%8===0)hurt(u,2.4,b)}else{k=.7;if(b.p!==u.p)hurt(b,dt*(u.arm==='heavy'?500:150),u)}vx*=k;vz*=k}}
@@ -451,7 +474,7 @@ function physics(u,dt){const d=u.d,pl=!!d.plane;if(pl&&(u.fly<1||u.y<3))return;i
   const sm=hyp(sx,sz),mxs=u.moving?.45:.3;if(sm>mxs){sx*=mxs/sm;sz*=mxs/sm}
   let nx=u.x+vx*dt+sx*.85,nz=u.z+vz*dt+sz*.85;nx=clamp(nx,1,WORLD-1);nz=clamp(nz,1,WORLD-1);
   if(air){u.x=nx;u.z=nz;HX[u.ix]=nx;HZ[u.ix]=nz;return}
-  const mv=d.mv,ok=(x,z)=>{const c=cellOf(x,z);if(!passable(mv,c))return false;const g=shut(u,c);if(g&&!shut(u,cellOf(u.x,u.z))){if(canHit(u,g)){u.gb=g;u.gbT=G.t+2}return false}return true};
+  const mv=depthOf(d.nv,cellOf(u.x,u.z)),ok=(x,z)=>{const c=cellOf(x,z);if(!passable(mv,c))return false;const g=shut(u,c);if(g&&!shut(u,cellOf(u.x,u.z))){if(canHit(u,g)){u.gb=g;u.gbT=G.t+2}return false}return true};
   if(ok(nx,nz)){u.x=nx;u.z=nz}else if(ok(nx,u.z))u.x=nx;else if(ok(u.x,nz))u.z=nz;
   else{if(!passable(mv,cellOf(u.x,u.z)))unstick(u);}HX[u.ix]=u.x;HZ[u.ix]=u.z;
   if(u.moving&&u.noway){const bl=G.bg[cellOf(u.x+vx*.35,u.z+vz*.35)];if(bl&&bl.p&&bl.p!==u.p&&!bl.d.soft&&canHit(u,bl)){u.gb=bl;u.gbT=G.t+2}}
@@ -501,10 +524,11 @@ function patient(u,x,z){let best=null,bs=1e9;const tr=e=>{if(!tends(u,e))return;
   around(x,z,AID_R,tr);if(u.d.heal==='veh')for(const b of G.blds)if(b.p===u.p&&b.hp<b.max)tr(b);return best}
 function tend(u,dt){const o=u.o;if(!tends(u,o.e,1)||hyp(o.e.x-o.hx,o.e.z-o.hz)>AID_R*1.35+(o.e.isB?6:0)||o.bad>4){const n=o.bad>4?null:patient(u,o.hx,o.hz);if(n){o.e=n;n.aid=u;o.c=undefined;o.w=0}else{if(hyp(u.x-o.hx,u.z-o.hz)>2)orderMove([u],o.hx,o.hz);else u.o={t:'idle'};u.aidT=G.t+(o.bad>4?12:1);return}}
   const e=o.e;if((e.isB?edist(u,e):hyp(e.x-u.x,e.z-u.z)-e.d.r)<(e.isB?2.2:1.5)){o.bad=o.w=0;u.a=DM.atan2(e.z-u.z,e.x-u.x);e.hp=Math.min(e.max,e.hp+dt*(e.isB?24:e.arm==='inf'?9:18));if((G.tick+u.id)%12===0)emit('heal',e.isB?{x:u.x,z:u.z,y:1.2,u}:{x:e.x,z:e.z,y:1,u});return}
-  if(e.isB)go(u,{x:e.x,z:e.z,key:'b'+e.id,b:e},dt);else{if(o.c===undefined||hyp(cx(o.c)-e.x,cz(o.c)-e.z)>1.6){o.c=nearPass(u.d.mv,cellOf(e.x,e.z),4);if(o.c<0){o.bad=9;return}}go(u,hyp(e.x-u.x,e.z-u.z)<3.5?{x:e.x,z:e.z,key:'c'+o.c}:{x:cx(o.c),z:cz(o.c),key:'c'+o.c},dt)}
+  if(e.isB)go(u,{x:e.x,z:e.z,key:'b'+e.id,b:e},dt);else{if(o.c===undefined||hyp(cx(o.c)-e.x,cz(o.c)-e.z)>1.6){o.c=nearPass(u.d.nv,cellOf(e.x,e.z),4);if(o.c<0){o.bad=9;return}}go(u,hyp(e.x-u.x,e.z-u.z)<3.5?{x:e.x,z:e.z,key:'c'+o.c}:{x:cx(o.c),z:cz(o.c),key:'c'+o.c},dt)}
   o.w=(o.w||0)+dt;if(u.noway)o.bad=(o.bad||0)+dt;if(o.w>22)o.bad=9}
 function think(u,dt){const o=u.o,d=u.d;u.moving=0;if(u.cd>0)u.cd-=dt;
   if(u.para)return falling(u,dt);
+  if(u.need){u.o={t:'idle'};u.tg=null;u.y=0;u.fly=0;if(u.home&&!u.home.gone){const[x,z]=padPos(u.home,u.pad);u.x=x;u.z=z}else if(d.plane)setPad(u);return}
   if(u.val&&!u.adrift&&(G.tick+u.id)%10===0){let foe=null,own=0;around(u.x,u.z,7,e=>{if(e===u||e.arm!=='inf'||e.para)return;if(e.p===u.p){if(!e.val)own=1}else if(e.d.dmg&&hyp(e.x-u.x,e.z-u.z)<2.4)foe=e});if(foe&&!own){u.dead=1;u.p.pop--;say(u.p,'Our pilot has been captured',u.x,u.z,'warn');say(foe.p,'We captured an enemy pilot',u.x,u.z,'ready');return}}
   if(u.adrift){const c=cellOf(u.x,u.z);if(G.T[c]!==1||G.gp[c]){u.adrift=0;u.o={t:'idle'};if(u.val&&!u.p.human)goHome(u);return} // reached land
     u.hp-=u.max*.0055*dt;if(u.hp<=0){kill(u,null);return}if((G.tick+u.id)%30===0||u.sw===undefined)u.sw=nearPass(0,c,7);if(u.sw>=0){const x=cx(u.sw)-u.x,z=cz(u.sw)-u.z,l=hyp(x,z)||1;u.a=DM.atan2(z,x);u.x+=x/l*.8*dt;u.z+=z/l*.8*dt;u.moving=1}return}
@@ -516,7 +540,8 @@ function think(u,dt){const o=u.o,d=u.d;u.moving=0;if(u.cd>0)u.cd-=dt;
     if(best){best.hp=Math.min(best.max,best.hp+h);if(G.tick%3===0)emit('heal',{x:best.x,z:best.z,y:best.isB?3:1,u})}}
   if(u.life&&G.t>u.life){const h=alive(u.home)?u.home:null;if(!h||G.t>u.life+20||hyp(h.x-u.x,h.z-u.z)<1.6){u.dead=1;u.p.pop--;return}go(u,{x:h.x,z:h.z,key:''},dt);u.y+=clamp(1.4-u.y,-2*dt,2*dt)*(hyp(h.x-u.x,h.z-u.z)<7?1:0);return}
   if(d.mv===3){const low=d.carry&&!d.orbit&&(u.landT>G.t||u.drop);u.y+=clamp((low?.35:u.hov>G.t?2.8:d.alt)-u.y,-5*dt,4*dt);if(u.drop){if(!u.cargo.length)u.drop=0;else if(u.y<.8){u.drop=0;unload(u);u.landT=G.t+.6;if(u.back2){const b=u.back2;u.back2=null;if(!u.cargo.length)orderMove([u],b[0],b[1])}}return}
-    if(d.orbit&&(o.t==='idle'||o.t==='atk'&&alive(o.e)&&hyp(o.e.x-u.x,o.e.z-u.z)<d.orbit*2.6)){if(d.dmg){if(o.t==='atk')u.tg=o.e;else if(slow&&!alive(u.tg))u.tg=acquire(u,u.rng);if(u.tg)engage(u,dt,false)}if(u.ax===undefined){u.ax=u.x+DM.cos(u.a+1.57)*d.orbit;u.az=u.z+DM.sin(u.a+1.57)*d.orbit}
+    const E=d.orbit&&d.dmg&&o.t!=='move'&&(o.t==='atk'?o.e:u.tg),ring=E&&alive(E)&&E.p!==u.p&&edist(u,E)<u.rng+1; // armed drones and gunships never hover: they fire while flying round the target
+    if(d.orbit&&(o.t==='idle'||ring)){if(d.dmg){if(o.t==='atk')u.tg=o.e;else if(slow&&!alive(u.tg))u.tg=acquire(u,u.rng);if(u.tg)engage(u,dt,false)}if(u.ax===undefined){u.ax=u.x+DM.cos(u.a+1.57)*d.orbit;u.az=u.z+DM.sin(u.a+1.57)*d.orbit}
       const t=u.tg&&alive(u.tg)?u.tg:{x:u.ax,z:u.az},dx=u.x-t.x,dz=u.z-t.z,l=hyp(dx,dz)||1,off=clamp((d.orbit-l)/d.orbit,-.9,.9),a=DM.atan2(dz,dx)+Math.PI/2-off*1.1,da=angd(u.a,a);u.a+=clamp(da,-1.3*dt,1.3*dt);u.bank=clamp(da,-1,1)*1.3+.5;u.moving=1;u.vx=DM.cos(u.a)*u.sp*.8;u.vz=DM.sin(u.a)*u.sp*.8;return}
     if(d.orbit)u.bank=0}
   if(u.gb){if(!alive(u.gb)||G.t>u.gbT||o.t==='move'||o.t==='idle')u.gb=null;else if(edist(u,u.gb)<=u.rng){u.gbT=G.t+2;u.tg=u.gb;engage(u,dt,false);return}} // something is in the way: shoot it
@@ -532,7 +557,7 @@ function think(u,dt){const o=u.o,d=u.d;u.moving=0;if(u.cd>0)u.cd-=dt;
     engage(u,dt,true);return}
   case'enter':{const e=o.e;if(!alive(e)||e.p===u.p){u.o={t:'idle'};return}
     if(edist(u,e)<1.7){if(u.k==='eng'){if(e.k==='hq'&&e.hp>e.max*.5){say(u.p,'Damage the headquarters below half before capturing it',e.x,e.z);u.o={t:'idle'};return}const old=e.p;if(e.cargo)for(const m of e.cargo.splice(0)){m.perch=0;m.x=m.px=e.x+(G.R()-.5)*3;m.z=m.pz=e.z+(G.R()-.5)*3;m.y=0;m.o={t:'idle'};m.tg=null;G.units.push(m);unstick(m)}e.p=u.p;e.rally=null;e.up=null;recount();say(u.p,e.d.n+' captured',e.x,e.z,'ready');if(old)say(old,e.d.n+' was captured',e.x,e.z,'warn')}
-      else if(u.k==='pilot'){const L=G.units.filter(x=>x.home===e&&!x.fly&&!x.dead);u.dead=1;u.p.pop--;let n;if(L.length){n=L[0];n.p.pop--;n.p=u.p;n.p.pop++;n.home=null;n.fly=.02;n.o={t:'idle'};n.tg=null}else{n=spawnNear(e.k==='aero'?'fight':'heli',u.p,e.x,e.z);n.x=n.px=e.x;n.z=n.pz=e.z;if(n.d.plane)n.fly=.02}say(u.p,'We stole '+(/^[aeiou]/i.test(n.d.n)?'an ':'a ')+n.d.n.toLowerCase(),e.x,e.z,'ready');say(e.p,(/^[aeiou]/i.test(n.d.n)?'An ':'A ')+n.d.n.toLowerCase()+' was stolen from our '+e.d.n.toLowerCase(),e.x,e.z,'warn');return}
+      else if(u.k==='pilot'){const L=G.units.filter(x=>x.home===e&&!x.fly&&!x.dead);u.dead=1;u.p.pop--;let n;if(L.length){n=L[0];n.p.pop--;n.p=u.p;n.need=0;n.p.pop++;n.home=null;n.fly=.02;n.o={t:'idle'};n.tg=null}else{n=spawnNear(e.k==='aero'?'fight':'heli',u.p,e.x,e.z);n.x=n.px=e.x;n.z=n.pz=e.z;if(n.d.plane)n.fly=.02}say(u.p,'We stole '+(/^[aeiou]/i.test(n.d.n)?'an ':'a ')+n.d.n.toLowerCase(),e.x,e.z,'ready');say(e.p,(/^[aeiou]/i.test(n.d.n)?'An ':'A ')+n.d.n.toLowerCase()+' was stolen from our '+e.d.n.toLowerCase(),e.x,e.z,'warn');return}
       else{const v=e.p;if(e.d.takes){let s=0;for(const r of e.d.takes){const x=v.res[r]*.45;v.res[r]-=x;u.p.res[r]+=x;s+=x}say(u.p,'Spy stole '+Math.round(s)+' from a refinery',e.x,e.z,'ready')}else if(e.k==='data'){u.p.reveal=G.t+60;v.offT=G.t+45;say(u.p,'Enemy network breached. The whole map is visible for a minute',null,null,'ready')}else{v.offT=G.t+40;say(u.p,'Enemy energy grid sabotaged for 40 seconds',e.x,e.z,'ready')}say(v,'A spy got into our '+e.d.n.toLowerCase(),e.x,e.z,'warn')}
       u.dead=1;u.p.pop--;return}
     go(u,{x:e.x,z:e.z,key:'b'+e.id,b:e},dt);return}
@@ -542,7 +567,7 @@ function think(u,dt){const o=u.o,d=u.d;u.moving=0;if(u.cd>0)u.cd-=dt;
   case'land':return beach(u,dt);
   case'para':return para(u,dt);
   case'extract':return extract(u,dt);
-  case'report':if(!alive(o.e)||G.t-o.T>4){u.o={t:'idle'};return}if(edist(u,o.e)>2.4)go(u,{x:o.e.x,z:o.e.z,key:'b'+o.e.id,b:o.e},dt);return;
+  case'report':if(alive(o.e)&&!o.e.isB)return runTo(u,dt);if(!alive(o.e)||G.t-o.T>4){u.o={t:'idle'};return}if(edist(u,o.e)>2.4)go(u,{x:o.e.x,z:o.e.z,key:'b'+o.e.id,b:o.e},dt);return;
   case'fix':{const e=o.e;if(e.gone||e.dead||e.hp>=e.max){u.o={t:'idle'};return}const dd=e.bridge&&e.hp<=0?bridgeEnd(u,e):null;
     if(edist(u,e)<(dd?3.4:2.4)){e.hp=Math.min(e.max,e.hp+dt*(e.bridge?130:26));if(G.tick%8===0)emit('heal',{x:u.x,z:u.z,y:1.2});if(e.bridge&&!e.up&&e.hp>0){e.fixing=(e.fixing||0)+dt;if(e.fixing<8){e.hp=0;}else{e.fixing=0;e.hp=e.max*.4;rebuildNav();say(u.p,'Bridge repaired',e.x,e.z,'ready')}}return}
     if(dd)go(u,{x:dd[0],z:dd[1],key:'c'+cellOf(...dd)},dt);else go(u,e.isB?{x:e.x,z:e.z,key:(e.bridge?'g':'b')+e.id,b:e}:{x:e.x,z:e.z,key:'c'+cellOf(e.x,e.z)},dt);return}
@@ -601,7 +626,7 @@ function defenses(dt){for(const b of G.blds){if(b.mend)mendTick(b,dt);if(b.done<
       if(alive(b.tg)&&b.tg.p!==b.p){const w=DM.atan2(b.tg.z-b.z,b.tg.x-b.x),da=angd(b.ta,w);b.ta+=clamp(da,-4*dt,4*dt);if(b.cd<=0&&Math.abs(da)<.25&&edist(b,b.tg)<=rg){fire(b,b.tg,1);b.cd=b.d.cd}}}
     if(b.cargo&&b.cargo.some(m=>m.dead))b.cargo=b.cargo.filter(m=>!m.dead);
     if(b.cargo&&b.cargo.length)for(const m of b.cargo){m.pa=m.a;const rg=m.rng*1.35;if(m.cd>0)m.cd-=dt;if((G.tick+m.id)%6===0&&!(alive(m.tg)&&edist(m,m.tg)<=rg))m.tg=acquire(m,rg);if(alive(m.tg)&&m.tg.p!==m.p&&edist(m,m.tg)<=rg){const w=DM.atan2(m.tg.z-m.z,m.tg.x-m.x),da=angd(m.a,w);m.a+=clamp(da,-6*dt,6*dt);if(m.cd<=0&&Math.abs(da)<.25){fire(m,m.tg);m.cd=m.d.cd*(.92+G.R()*.16)}}}
-    if(b.k==='dockyard'&&b.p&&!b.p.low&&(G.tick+b.id)%10===0)around(b.x,b.z,15,u=>{if(u.p===b.p&&u.arm==='ship'&&u.hp<u.max&&G.t-u.hitT>4&&!u.moving){u.hp=Math.min(u.max,u.hp+u.max*.01*LVL(b));if(G.R()<.3)emit('heal',{x:u.x,z:u.z,y:1.6})}});
+    if(b.k==='dockyard'&&b.p&&!b.p.low&&(G.tick+b.id)%10===0)around(b.x,b.z,27,u=>{if(u.p===b.p&&u.arm==='ship'&&(u.d.deep||hyp(u.x-b.x,u.z-b.z)<15)&&u.hp<u.max&&G.t-u.hitT>4&&!u.moving){u.hp=Math.min(u.max,u.hp+u.max*.01*LVL(b));if(G.R()<.3)emit('heal',{x:u.x,z:u.z,y:1.6})}});
     if(b.k==='hospital'&&!b.p.low&&(G.tick+b.id)%10===0)around(b.x,b.z,15*LVL(b),u=>{if(u.p===b.p&&u.arm==='inf'&&u.hp<u.max){u.hp=Math.min(u.max,u.hp+7*LVL(b));if(G.R()<.3)emit('heal',{x:u.x,z:u.z,y:1})}})}}
 
 /* ---------- towns: hold them to house your army ---------- */
@@ -626,7 +651,7 @@ function step(){if(!G)return;const dt=DT;G.t+=dt;G.tick++;G.fb=3;
   covertStep();sarTick();formStep(dt);for(let i=0;i<U.length;i++){const u=U[i];if(u.dead)continue;think(u,dt);if(u.arm==="inf")posture(u,dt)}
   for(let i=0;i<U.length;i++)if(!U[i].dead)physics(U[i],dt);
   stepShots(dt);defenses(dt);
-  if(G.tick%4===0)townTick(dt*4);if(G.tick%15===0)civTick(1);if(G.tick%2===0)fogTick();
+  if(G.tick%4===0){townTick(dt*4);merchants(dt*4)}if(G.tick%15===0)civTick(1);if(G.tick%2===0)fogTick();
   let w=0;for(let i=0;i<U.length;i++){const u=U[i];if(u.cargo&&u.cargo.some(c=>c.dead))u.cargo=u.cargo.filter(c=>!c.dead);if(!u.dead&&!u.boarded)U[w++]=u;else u.boarded=0}U.length=w;
   if(G.tick%15===0){for(const p of G.players)if(!p.dead){const live=G.blds.some(b=>b.p===p&&(b.k==='hq'||b.d.makes&&!b.d.sea));if(!live)fall(p)}
     const left=G.players.filter(p=>!p.dead),H=G.players.filter(p=>p.human);if(!G.over&&(left.length===1||H.length&&H.every(p=>p.dead))){G.over={win:H.length?H.some(p=>!p.dead):null,p:left[0]};emit('over',{})}}}

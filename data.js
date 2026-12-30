@@ -101,15 +101,15 @@ const UNITS = {
   patrol:{n:'Patrol boat',      cat:'nav',m:70, e:18,t:9,  hp:260, sp:10,r:1.2,rng:14,dmg:11,cd:.2,w:'mg',   hit:'ga',vis:12,arm:'ship',mv:1,tur:1,gx:[.62,.9],d:'Fast open boat for raids and scouting.'},
   rboat: {n:'Rescue boat',      cat:'nav',m:60, e:14,t:8,  hp:300, sp:11,r:1.3,vis:13,arm:'ship',mv:1,heal:'inf',carry:10,sar:1,d:'Unarmed. Pulls people out of the water by itself and fetches airmen near the shore, with a medic and special operatives if they are near.'},
   lcraft:{n:'Landing craft',    cat:'nav',m:110,e:24,t:12, hp:700, sp:7.4,r:2,vis:9,arm:'ship',mv:1,carry:18,lift:1,d:'Carries 3 vehicles or 18 infantry across the sea. Select troops and tap it to load, then tap any shore to land them. Unarmed, so send an escort.'},
-  cutter:{n:'Cutter',           cat:'nav',m:180,e:40,t:17, hp:750, sp:7.4,r:2.2,rng:18,dmg:24,cd:.3,w:'flak',  hit:'ga',vis:14,arm:'ship',mv:1,tur:1,gx:[1.95,1.4],d:'Escort ship. Strong against aircraft.'},
-  destro:{n:'Stealth destroyer',cat:'nav',m:380,e:95,t:32, hp:1500,sp:5.4,r:3,rng:38,dmg:115,cd:3.4,w:'he',hit:'g',vis:15,arm:'ship',mv:1,tur:1,gx:[3.55,2.4],spl:3.5,arc:1,req:'data',d:'Shells targets far inland. Cannot shoot at aircraft, so keep a cutter beside it.'},
+  cutter:{n:'Cutter',           cat:'nav',deep:1,m:180,e:40,t:17, hp:750, sp:7.4,r:2.2,rng:18,dmg:24,cd:.3,w:'flak',  hit:'ga',vis:14,arm:'ship',mv:1,tur:1,gx:[1.95,1.4],d:'Escort ship. Strong against aircraft. Keeps to deep water, away from shores and rivers.'},
+  destro:{n:'Stealth destroyer',cat:'nav',deep:1,m:380,e:95,t:32, hp:1500,sp:5.4,r:3,rng:38,dmg:115,cd:3.4,w:'he',hit:'g',vis:15,arm:'ship',mv:1,tur:1,gx:[3.55,2.4],spl:3.5,arc:1,req:'data',d:'Shells targets far inland. Cannot shoot at aircraft, so keep a cutter beside it. Keeps to deep water, away from shores and rivers.'},
 };
 // who has to be aboard before it can leave: boats a boat crew, ships sailors, manned aircraft pilots. Drones fly themselves
 const CREW={patrol:['crew',1],rboat:['crew',1],lcraft:['sailor',1],cutter:['sailor',2],destro:['sailor',4],lheli:['pilot',1],heli:['pilot',1],hheli:['pilot',2],rescue:['pilot',1],theli:['pilot',1],cheli:['pilot',2],tplane:['pilot',2],inter:['pilot',1],fight:['pilot',1],hfight:['pilot',1],gunship:['pilot',2],bomber:['pilot',2],sbomb:['pilot',2]};
 for(const k in UNITS)if(UNITS[k].flr)UNITS[k].d+=` Flares fool ${UNITS[k].flr===1?'one missile':UNITS[k].flr+' missiles'}, then reload.`;
 const crewWord=(k,n)=>k==='crew'?(n>1?n+' boat crews':'a boat crew'):(n>1?n:'a')+' '+k+(n>1?'s':'');
 for (const k in CREW) { UNITS[k].crew=CREW[k]; UNITS[k].d+=' Needs '+crewWord(...CREW[k])+'.'; }
-for (const k in UNITS) { const u=UNITS[k]; u.k=k; u.e=Math.round(u.e*1.7); u.sp=+(u.sp*(u.mv===3?1.25:1.2)).toFixed(2); u.arm=u.arm||'inf'; u.mv=u.mv||0; u.bld=u.bld||{inf:'barracks',veh:'factory',nav:'dockyard'}[u.cat]; }
+for (const k in UNITS) { const u=UNITS[k]; u.k=k; u.e=Math.round(u.e*1.7); u.sp=+(u.sp*(u.mv===3?1.25:1.2)).toFixed(2); u.arm=u.arm||'inf'; u.mv=u.mv||0; u.nv=u.deep?4:u.mv; u.bld=u.bld||{inf:'barracks',veh:'factory',nav:'dockyard'}[u.cat]; }
 
 // w,h in map cells. use = energy burned per second.
 const BLDS = {
@@ -125,8 +125,8 @@ const BLDS = {
   data:    {n:'Data center',     tab:'bld',w:3,h:3,m:240,e:90,t:20,hp:900, vis:20,use:1.2,req:'factory',d:'Radar with a long view around it. Unlocks advanced units.'},
   cpost:   {n:'Command post',    tab:'bld',w:2,h:2,m:130,e:30,t:14,hp:1100,vis:13,use:0.2,req:'barracks',d:'Extends the area you can build in. Place it at the edge of your range, then build around it.'},
   hospital:{n:'Hospital',        tab:'bld',w:3,h:3,m:150,e:40,t:14,hp:900, vis:8,use:0.45, req:'barracks',d:'Heals infantry nearby.'},
-  hangar:  {n:'Hangar',          tab:'bld',w:3,h:3,m:230,e:70,t:18,hp:1000,vis:9,use:0.6, req:'factory',makes:1,d:'Builds helicopters and drones.'},
-  aero:    {n:'Aerodrome',       tab:'bld',w:6,h:4,m:340,e:120,t:24,hp:1300,vis:12,use:0.9,req:'data',makes:1,pads:6,d:'Builds and rearms jets. Holds six.'},
+  hangar:  {n:'Hangar',          tab:'bld',w:3,h:3,m:230,e:70,t:18,hp:1000,vis:9,use:0.6, req:'factory',makes:1,d:'Builds helicopters and drones. Room for 6, 8 at level 2, 10 at level 3.'},
+  aero:    {n:'Aerodrome',       tab:'bld',w:6,h:4,m:340,e:120,t:24,hp:1300,vis:12,use:0.9,req:'data',makes:1,pads:6,d:'Builds and rearms jets and transport planes. Parking for 6, 8 at level 2, 10 at level 3. No free place, no new plane.'},
   dockyard:{n:'Dockyard',        tab:'bld',w:4,h:4,m:240,e:50,t:18,hp:1400,vis:10,use:0.6,req:'factory',makes:1,sea:1,d:'Builds ships and repairs those lying beside it. Place it on the shoreline.'},
 // barriers: drawn as lines, paid by the tile. soft = can be crossed
   trench:  {n:'Trench',          tab:'def',w:1,h:1,m:4, e:0,t:1,hp:500, vis:1,use:0,wall:1,bar:1,soft:1,d:'Infantry inside take half damage. Slows vehicles to a crawl.'},
@@ -175,7 +175,7 @@ const TABS = [['bld','Base'],['def','Defense'],['inf','Infantry'],['veh','Vehicl
 const LVL=b=>1+.35*(b.lvl-1);
 const GRID=2.4; // energy per second one power plant can carry
 const upCost=b=>({m:Math.round((b.d.m||320)*.7*b.lvl),e:Math.round((b.d.e||90)*1.1*b.lvl),t:Math.round((b.d.t||22)*(.8+.5*b.lvl))});
-const UPTEXT={hq:'longer building queue (3, then 5), builds 20% faster, wider range',cpost:'wider range',refMet:'35% more from every load',refOil:'35% more from every load',refUra:'35% more from every load',power:'35% more capacity',depot:'wider reach, faster recovery',barracks:'trains 35% faster',factory:'builds 35% faster',hangar:'builds 35% faster',aero:'builds and rearms 35% faster',dockyard:'builds 35% faster',data:'35% faster unit upgrades, wider radar',hospital:'heals 35% faster and farther',sentry:'25% more damage, longer range',cannon:'25% more damage, longer range',samsite:'25% more damage, longer range'};
+const UPTEXT={hq:'longer building queue (3, then 5), builds 20% faster, wider range',cpost:'wider range',refMet:'35% more from every load',refOil:'35% more from every load',refUra:'35% more from every load',power:'35% more capacity',depot:'wider reach, faster recovery',barracks:'trains 35% faster',factory:'builds 35% faster',hangar:'room for 2 more, builds 35% faster',aero:'parking for 2 more, builds and rearms 35% faster',dockyard:'builds 35% faster',data:'35% faster unit upgrades, wider radar',hospital:'heals 35% faster and farther',sentry:'25% more damage, longer range',cannon:'25% more damage, longer range',samsite:'25% more damage, longer range'};
 const TECH={ // three tracks per unit kind: weapons, armor, movement
   inf:{m:110,e:35,n:['Infantry weapons','Body armor','Field training']},veh:{m:190,e:60,n:['Vehicle guns','Vehicle armor','Engines']},
   air:{m:210,e:80,n:['Aircraft weapons','Airframes','Jet engines']},nav:{m:200,e:65,n:['Naval guns','Hull armor','Ship engines']}};
@@ -183,5 +183,5 @@ const TECHD=['+15% damage and a little range per level','+18% health per level',
 const techCost=(c,l)=>({m:Math.round(TECH[c].m*(1+l*1.1)),e:Math.round(TECH[c].e*(1+l*1.1)),t:26+l*20});
 
 // Same fields in the same order for every unit and building: big battles run about twice as fast this way.
-{const F='k n cat bld tab m e t hp sp r rng min dmg cd w wh h hit vis req d arm mv alt tur twin arc spl heal stealth c4 haul carry lift orbit scr plane ammo use cap civ takes makes pads sea wall gun gen bar soft cov gate tiny crew sar ac tr tt su flr gx'.split(' ');
+{const F='k n cat bld tab m e t hp sp r rng min dmg cd w wh h hit vis req d arm mv nv deep alt tur twin arc spl heal stealth c4 haul carry lift orbit scr plane ammo use cap civ takes makes pads sea wall gun gen bar soft cov gate tiny crew sar ac tr tt su flr gx'.split(' ');
  for(const S of[UNITS,BLDS])for(const k in S){const o={};for(const f of F)o[f]=S[k][f];S[k]=o}}
