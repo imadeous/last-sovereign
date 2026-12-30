@@ -57,7 +57,7 @@ function classicMap(R,seed){
 }
 function newGame({players,seed=7,map}){
   if(map)seed=map.seed;const own=!!map&&mapOwn(map);if(map)map={...map,own};setSize(map?SIZES[map.size][0]:320);const R=rng(seed);
-  G={seed,R,fb:3,t:0,tick:0,players:[],units:[],blds:[],nodes:[],towns:[],shots:[],events:[],id:1,ver:1,over:null,
+  G={seed,R,fb:3,t:0,tick:0,players:[],units:[],blds:[],nodes:[],towns:[],pit:new Map(),cvo:new Map(),shots:[],events:[],id:1,ver:1,over:null,
      T:new Uint8Array(N*N),gp:new Uint8Array(N*N),np:new Uint8Array(N*N),bg:new Array(N*N).fill(null),
      fields:new Map(),vis:new Uint8Array(N*N),bridges:[],reveal:0,links:[],linkV:0,noLink:new Map(),hw:new Uint8Array(N*N)};
   G.map=map||null;if(own){const M=genMap(map,R);G.T=M.T;G.H=M.H;G.start=M.start;G.bridges=M.br.map(b=>mkBridge(b.d,b.c,b.lo,b.hi));for(const[k,x,y,a,q]of M.nodes)addNode(k,x,y,a,q,R);for(const[x,y,w,q]of M.wind)addFarm(w?'windsea':'wind',x,y,R()*2|0,q);for(const[x,y,home,kd,q]of M.towns)addTown(x,y,home,kd,q,G.towns.length,1,seed)}
@@ -83,7 +83,8 @@ function rebuildNav(){const{T,gp,np,bg}=G,bp=G.bp||(G.bp=new Uint8Array(N*N));
   for(let c=0;c<N*N;c++){const b=bg[c];gp[c]=(T[c]===0&&(!b||b.d.soft||b.d.gate))?1:0;np[c]=(T[c]===1&&!b)?1:0}
   for(const b of G.bridges)if(b.hp>0)for(const c of b.cells)gp[c]=1;
   for(let i=0;i<N;i++)for(const c of[i,(N-1)*N+i,i*N,i*N+N-1])gp[c]=np[c]=0; // a closed border saves edge checks
-  for(let c=0;c<N*N;c++)bp[c]=gp[c]|np[c];G.ver++;const wc=G.wc||(G.wc=new Uint8Array(N*N));wc.fill(0);const cm=G.cm||(G.cm=new Float32Array(N*N));cm.fill(0);for(const b of G.blds)if(b.d.cov){cm[b.cy*N+b.cx]=b.d.cov;for(let j=-1;j<2;j++)for(let i=-1;i<2;i++)wc[(b.cy+j)*N+b.cx+i]=1}} // old routes stay usable and are refreshed a few per step
+  for(let c=0;c<N*N;c++)bp[c]=gp[c]|np[c];G.ver++;const wc=G.wc||(G.wc=new Uint8Array(N*N));wc.fill(0);const cm=G.cm||(G.cm=new Float32Array(N*N));cm.fill(0);const wb=G.wb||(G.wb=new Uint8Array(N*N));wb.fill(0);for(let c=N;c<N*N-N;c++)if(gp[c]&&!bg[c])for(let j=-1;j<2&&!wb[c];j++)for(let i=-1;i<2;i++){const b=bg[c+j*N+i];if(b&&!b.d.bar&&!b.d.soft&&!b.bridge){wb[c]=1;break}} // beside a building
+  for(const b of G.blds)if(b.d.cov){cm[b.cy*N+b.cx]=b.d.cov;for(let j=-1;j<2;j++)for(let i=-1;i<2;i++)wc[(b.cy+j)*N+b.cx+i]=1}} // old routes stay usable and are refreshed a few per step
 const passable=(mv,c)=>mv===0?G.gp[c]:mv===1?G.np[c]:mv===2?(G.gp[c]|G.np[c]):1;
 function nearPass(mv,c,maxR=14){if(passable(mv,c))return c;const x=c%N,y=c/N|0;
   for(let r=1;r<=maxR;r++){let best=-1,bd=1e9;for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){if(Math.max(Math.abs(i),Math.abs(j))!==r)continue;const a=x+i,b=y+j;if(a<0||b<0||a>=N||b>=N)continue;const k=b*N+a;if(passable(mv,k)){const d=i*i+j*j;if(d<bd){bd=d;best=k}}}if(best>=0)return best}return -1;}
@@ -184,13 +185,13 @@ const has=(p,k)=>!k||(p.cnt[k]||0)>0;
 
 /* ---------- units ---------- */
 function mkUnit(k,p,x,z){const d=UNITS[k],t=p.A.trait,h=p.tech[d.cat],m=s=>(t.cat===d.cat&&t.stat===s?t.m:1)*(s==='hp'?1+.18*h[1]:s==='dmg'?1+.15*h[0]:s==='sp'?1+.1*h[2]:s==='rng'?1+.04*h[0]:1);
-  const u={id:G.id++,k,d,p,x,z,px:x,pz:z,a:0,pa:0,ta:0,pta:0,y:0,hp:d.hp*m('hp'),max:d.hp*m('hp'),sp:d.sp*m('sp'),dmg:(d.dmg||0)*m('dmg'),rng:(d.rng||0)*m('rng'),arm:d.arm,cd:0,o:{t:'idle'},tg:null,stuck:0,xp:0,rank:0,moving:0,drop:0,landT:-9,val:0,hov:0,back2:null,sw:undefined,bt:null,pace:0,claim:0,perch:0,gb:null,gbT:0,fx:0,fz:0,cvT:0,st:'normal',fm:'',fp:0,hb:null,life:0,drT:0,scout:0,run:0,fixer:0,aid:null,aidT:0,adrift:0,para:0,team:0,wake:0,pose:0,pm:'auto',psT:0,stl:0,gait:0,wk:(G.id*1.7)%6.283,pz2:0,px0:x,pz0:z,jam:0,ws:0,avA:0,avK:1,sq:0,jx:0,jz:0,
+  const u={id:G.id++,k,d,p,x,z,px:x,pz:z,a:0,pa:0,ta:0,pta:0,y:0,hp:d.hp*m('hp'),max:d.hp*m('hp'),sp:d.sp*m('sp'),dmg:(d.dmg||0)*m('dmg'),rng:(d.rng||0)*m('rng'),arm:d.arm,cd:0,o:{t:'idle'},tg:null,stuck:0,xp:0,rank:0,moving:0,drop:0,landT:-9,val:0,hov:0,back2:null,sw:undefined,bt:null,pace:0,claim:0,perch:0,gb:null,gbT:0,fx:0,fz:0,cvT:0,cs:-1,cso:null,csT:0,csL:0,csIn:0,dash:0,st:'normal',fm:'',fp:0,hb:null,life:0,drT:0,scout:0,run:0,fixer:0,aid:null,aidT:0,adrift:0,para:0,team:0,wake:0,pose:0,pm:'auto',psT:0,stl:0,gait:0,wk:(G.id*1.7)%6.283,pz2:0,px0:x,pz0:z,jam:0,ws:0,avA:0,avK:1,sq:0,jx:0,jz:0,
     load:0,res:null,job:null,want:null,ref:null,back:0,wt:0,cargo:null,ammo:0,fly:0,home:null,pad:0,ext:0,rl:0,bank:0,los:undefined,noway:0,vx:0,vz:0,lx:undefined,lz:undefined,ax:undefined,az:undefined,shotT:-99,hitT:-99,dead:0,boarded:0,py:0,
     isB:0,isN:0,gone:0,w:0,h:0,rx:x,rz:z,ix:0,ry:0,gy:undefined,rb:0,odo:0,show:false};
   if(d.carry)u.cargo=[];if(d.plane){u.ammo=d.ammo;u.fly=0}else if(d.mv===3)u.y=d.alt;
   G.units.push(u);p.pop++;return u;}
 function spawnNear(k,p,x,z){const mv=UNITS[k].mv;let c=nearPass(mv,cellOf(x,z),30);const u=mkUnit(k,p,c<0?x:mv===3?x:cx(c)+(G.R()-.5),c<0?z:mv===3?z:cz(c)+(G.R()-.5));return u;}
-function kill(u,by){if(u.dead)return;if(by)judge(u,by);u.dead=1;u.hp=0;u.p.pop--;u.p.lost++;if(u.cargo)for(const c of u.cargo){if(u.arm==='air'&&c.arm==='inf'&&!u.p.dead&&u.y>3&&G.R()<.45){const a=G.R()*6.28;jump(c,u,u.x+Math.cos(a)*5,u.z+Math.sin(a)*5);continue}c.dead=1;u.p.pop--}
+function kill(u,by){if(u.dead)return;if(by)judge(u,by);u.dead=1;u.hp=0;u.p.pop--;u.p.lost++;if(!u.d.mv&&u.arm!=='inf')pit(u.x,u.z);if(u.cargo)for(const c of u.cargo){if(u.arm==='air'&&c.arm==='inf'&&!u.p.dead&&u.y>3&&G.R()<.45){const a=G.R()*6.28;jump(c,u,u.x+Math.cos(a)*5,u.z+Math.sin(a)*5);continue}c.dead=1;u.p.pop--}
   emit(u.arm==='inf'?'die':u.d.tiny?'pop':'boom',{x:u.x,y:u.y,z:u.z,s:u.d.r,u,px:by?by.x:u.x,pz:by?by.z:u.z,w:by&&by.d?(by.d.wh||by.d.w):''});
   if(u.d.crew&&!u.p.dead&&!u.over){const[ck,n]=u.d.crew,air=u.arm==='air';let s=0,sea=0;for(let i=0;i<n;i++)if(G.R()<(air?.55:.7)){const a=G.R()*6.28,r=air?G.R()*2:u.d.r+1+G.R()*2.5,x=clamp(u.x+Math.cos(a)*r,3,WORLD-3),z=clamp(u.z+Math.sin(a)*r,3,WORLD-3),wet=G.T[cellOf(x,z)]===1&&!G.gp[cellOf(x,z)],w=wet||air?mkUnit(ck,u.p,x,z):spawnNear(ck,u.p,x,z);w.hp=w.max*(wet?.5:.7);s++;if(air){w.val=1;w.y=w.py=Math.max(3,u.y);w.para=1;const c=wet?nearPass(0,cellOf(x,z),8):-1;w.jx=c<0?x:cx(c);w.jz=c<0?z:cz(c);if(wet&&c<0)sea++}else if(wet){w.adrift=1;sea++}}
     if(s)say(u.p,(ck==='pilot'?s>1?s+' airmen':'Pilot':s>1?s+' survivors':'Survivor')+(sea?' in the water. A rescue helicopter can save them':air?' bailed out. Send a team or a helicopter to bring them home':' ashore'),u.x,u.z,'warn')}
@@ -224,7 +225,36 @@ function sarGround(u,dt){const o=u.o;if(o.home){const h=o.home;if(!alive(h)||h.p
   const c=nearPass(u.d.mv,cellOf(e.x,e.z),5);if(c<0){u.o={t:'idle'};return}go(u,{x:cx(c),z:cz(c),key:'c'+c},dt)}
 function goHome(w){let b=null,bd=1e9;for(const x of G.blds)if(x.p===w.p&&(x.k==='hangar'||x.k==='aero'||x.k==='hq')){const d=hyp(x.x-w.x,x.z-w.z);if(d<bd){bd=d;b=x}}if(b){w.o={t:'home',e:b};w.los=undefined}}
 // a barrier only helps against fire from its far side
-function shield(e,by){if(!G.wc[cellOf(e.x,e.z)]||!by||by.x===undefined)return 0;const dx=by.x-e.x,dz=by.z-e.z,l=hyp(dx,dz)||1;for(const q of[1.5,2.6]){const k=G.cm[cellOf(e.x+dx/l*q,e.z+dz/l*q)];if(k)return k}return 0}
+function shield(e,by){const h=cellOf(e.x,e.z);if(!G.wc[h]&&!G.wb[h]||!by||by.x===undefined)return 0;const dx=by.x-e.x,dz=by.z-e.z,l=hyp(dx,dz)||1;for(const q of[1.5,2.6]){const k=G.cm[cellOf(e.x+dx/l*q,e.z+dz/l*q)];if(k)return k}
+  if(G.wb[h])for(const q of[1.3,2.2]){const b=G.bg[cellOf(e.x+dx/l*q,e.z+dz/l*q)];if(b&&!b.d.bar&&!b.d.soft&&!b.bridge)return .5}return 0} // round the corner of a building
+// share of the damage that gets through to a soldier standing here, with (by) shooting. 1 is open ground
+function cover(e,by){const c=cellOf(e.x,e.z),b=G.bg[c];if(b&&b.k==='trench')return .5;return shield(e,by)||(G.pit.has(c)?.6:G.cv[c]?.65:1)}
+// one of our own parked vehicles between a soldier and the shooter
+function hull(e,by){if(!by||by.x===undefined)return 1;const dx=by.x-e.x,dz=by.z-e.z,l=hyp(dx,dz)||1;let q=1;around(e.x+dx/l*2.2,e.z+dz/l*2.2,1.8,v=>{if(v!==e&&v.p===e.p&&!v.d.mv&&v.arm!=='inf'){const X=v.x-e.x,Z=v.z-e.z,f=(X*dx+Z*dz)/l,s=Math.abs(X*dz-Z*dx)/l;if(f>.8&&f<4.2&&s<1.3&&f<l)q=.55}});return q}
+function pit(x,z){const c=cellOf(x,z);if(G.T[c]!==0||G.bg[c])return;G.pit.delete(c);G.pit.set(c,1);if(G.pit.size>260)G.pit.delete(G.pit.keys().next().value)}
+/* ---------- the instinct to take cover: armed infantry in a fight move to the best spot nearby they can still shoot from ---------- */
+const covered=(u,by)=>Math.min(cover(u,by),hull(u,by));
+const claimed=(u,c)=>{const o=G.cvo.get(c);return o&&o!==u&&!o.dead&&o.cs===c};
+function findCover(u,e){const f=G.t-u.hitT<2&&u.fx?{x:u.fx,z:u.fz}:e,now=covered(u,f),o=u.o,c0=cellOf(u.x,u.z),X=c0%N,Y=c0/N|0;let ax=u.x,az=u.z,lim=9;
+  if(o.t==='idle'&&u.ax!==undefined){ax=u.ax;az=u.az;lim=14}else if(o.t==='guard'){ax=o.x;az=o.z;lim=16}else if(o.t==='form'){[ax,az]=slotAt(o.F,u);lim=7}
+  const near=(x,z,r)=>{let n=false;around(x,z,r,v=>{if(v.p!==u.p&&v.d.dmg&&!v.d.mv&&hyp(v.x-x,v.z-z)<r)n=true});return n}; // never run into the enemy's arms
+  let best=-1,bs=now-.1;const P={x:0,z:0,p:u.p},half=e.isB?Math.max(e.w,e.h)*CS/2:e.d.r,d0=hyp(e.x-u.x,e.z-u.z),tr=(k,q)=>{const x=cx(k),z=cz(k),d=hyp(x-u.x,z-u.z);if(q+d*.024>=bs||hyp(x-ax,z-az)>lim)return;const r=hyp(e.x-x,e.z-z);if(r-half>u.rng-.6||r<Math.min(d0-.5,Math.max(7,d0-4))||u.d.min&&r-half<u.d.min+1||claimed(u,k))return;const s=q+d*.024+Math.max(0,d0-r)*.012;if(s<bs&&!near(x,z,Math.min(d0-1,7))&&lineClear(0,u.x,u.z,x,z)){bs=s;best=k}};
+  for(let j=-4;j<=4;j++)for(let i=-4;i<=4;i++){const a=X+i,b=Y+j;if(a<2||b<2||a>N-3||b>N-3)continue;const k=b*N+a,t=G.bg[k];if(!G.gp[k])continue;if(t){if(t.k==='trench'&&t.p===u.p)tr(k,.5);continue}if(!G.wc[k]&&!G.wb[k]&&!G.cv[k]&&!G.pit.has(k))continue;P.x=cx(k);P.z=cz(k);tr(k,cover(P,f))}
+  around(u.x,u.z,8,v=>{if(v.p!==u.p||v.d.mv||v.arm==='inf'||v.moving||v.d.haul)return;const dx=f.x-v.x,dz=f.z-v.z,l=hyp(dx,dz)||1,h=v.d.hl*.75+1.1,k=cellOf(v.x-dx/l*h,v.z-dz/l*h);if(!G.gp[k]||G.bg[k])return;P.x=cx(k);P.z=cz(k);if(hull(P,f)<1)tr(k,.55)});
+  return best}
+// true = this step is spent on getting to cover or fighting from it
+function takeCover(u,dt,slow){const o=u.o,d=u.d;
+  if(u.cs<0){if(!slow||G.t<u.cvT||!alive(u.tg)||u.tg.p===u.p||u.st!=='normal'&&u.st!=='aggr'||edist(u,u.tg)>u.rng)return false;const t=o.t;if(t==='form'?!(o.F.halt||o.F.done):t==='atk'?d.c4&&(o.e.isB||o.e.arm==='ship'):t!=='idle'&&t!=='amove'&&t!=='guard'&&t!=='snd')return false;
+    const c=findCover(u,u.tg);u.cvT=G.t+(c<0?2.6:1)+G.R()*1.6;if(c<0)return false;u.cs=c;u.cso=o;u.csT=G.t;u.csL=G.t;u.csIn=c===cellOf(u.x,u.z)?1:0;G.cvo.set(c,u);u.los=undefined;u.avA=0;u.avK=1}
+  const out=(w=1.5)=>{u.cs=-1;u.cvT=G.t+w;u.los=undefined;u.stuck=0;return false};
+  if(o!==u.cso||u.st!=='normal'&&u.st!=='aggr')return out(0);const x=cx(u.cs),z=cz(u.cs),q=hyp(x-u.x,z-u.z);
+  if(o.t==='form'&&!(o.F.halt||o.F.done))return out();
+  if(!u.csIn){if(q<.55||q<1.3&&u.sq>.3){u.csIn=1;u.csL=G.t}else if(G.t-u.csT>4.5||!G.gp[u.cs])return out(3);else{u.dash=1;go(u,{x,z,key:'c'+u.cs},dt);u.dash=0;return true}}
+  if(q>2.4)return out();
+  if(o.t==='atk')u.tg=o.e;if(!alive(u.tg)||edist(u,u.tg)>u.rng)u.tg=o.t==='atk'?null:slow?acquire(u,u.rng):null;
+  if(u.tg){u.csL=G.t;engage(u,dt,false)}
+  if(slow){if(G.t-u.csL>(o.t==='atk'?.4:1.8)){if(o.t==='idle'){u.ax=u.x;u.az=u.z}return out(.8)}const f=G.t-u.hitT<1.5&&u.fx?{x:u.fx,z:u.fz}:u.tg;if(f&&G.t-u.csT>2.5&&covered(u,f)>.9)return out(.4)} // flanked: look for something better
+  return true}
 // best spot near a soldier with something solid between them and (x,z)
 function coverFrom(u,x,z,R=4,taken){const c=cellOf(u.x,u.z),X=c%N,Y=c/N|0;let b=-1,bs=1e9;for(let j=-R;j<=R;j++)for(let i=-R;i<=R;i++){const k=(Y+j)*N+X+i;if(X+i<2||Y+j<2||X+i>N-3||Y+j>N-3||!G.gp[k]||taken&&taken.has(k))continue;const t=G.bg[k];let q=0;if(t){if(t.k==='trench'&&t.p===u.p)q=.5;else continue}else if(G.wc[k])q=shield({x:cx(k),z:cz(k)},{x,z});if(!q&&G.cv[k])q=.75;if(!q)continue;const s=q*22+hyp(i,j)*1.6;if(s<bs){bs=s;b=k}}return b}
 function orderCover(us,b){const T=new Set();let ex=0,ez=0,bd=70;for(const e of G.units)if(e.p!==b.p&&e.d.dmg&&(!b.p.human||G.vis[cellOf(e.x,e.z)]===2)){const d=hyp(e.x-b.x,e.z-b.z);if(d<bd){bd=d;ex=e.x;ez=e.z}}
@@ -235,12 +265,12 @@ function posture(u,dt){const d=u.d,c=cellOf(u.x,u.z);u.stl=u.moving?0:u.stl+dt;l
   if(u.para||u.adrift)w=0;else if(d.mv===2&&G.T[c]===1&&!G.gp[c])w=2; // swimming
   else if(u.pm!=='auto')w=u.pm==='stand'?0:u.pm==='prone'&&d.dmg?2:1;
   else if(u.stl>.45){const b=G.bg[c],near=alive(u.tg)?edist(u,u.tg):99,hot=G.t-u.hitT<5,act=near<=u.rng||G.t-u.shotT<2.5;
-    if(b&&b.k==='trench')w=0;else if((u.o.t==='aid'||u.o.t==='fix')&&u.o.e)w=1;else if(G.wc[c])w=1;
+    if(b&&b.k==='trench')w=0;else if((u.o.t==='aid'||u.o.t==='fix')&&u.o.e)w=1;else if(G.wc[c]||G.wb[c]&&act&&u.cs>=0)w=1;else if(act&&d.dmg&&G.pit.has(c))w=2;
     else if(!d.dmg)w=hot?1:0;else if(act||hot)w=near<6||near<99&&isAir(u.tg)||u.k==='rock'||u.k==='gren'||u.st==='guer'?1:hot||u.k==='snipe'||u.k==='mgun'||u.st==='hold'?2:1;
     else w=u.st==='hold'||u.stl>4&&u.o.t==='guard'?1:0}
   if(w!==u.pose&&(!w||u.pm!=='auto'||G.t>u.psT)){u.pose=w;u.psT=G.t+1.6}}
-const LOW=[1,.85,.7]; // a smaller target is hit less. Cover counts instead when it is better
-function hurt(e,amt,by){if(e.gone||e.dead||e.hp<=0)return;if(e.town)harm(e,by,amt);else if(by&&by.p&&by.p!==e.p&&shielded(e)&&aimedAt(by,e))by.p.guilt=Math.min(160,(by.p.guilt||0)+amt*.06);if(e.arm==='inf'){const c=cellOf(e.x,e.z),b=G.bg[c];amt*=Math.min(b&&b.k==='trench'?.5:shield(e,by)||(G.cv[c]?.75:1),LOW[e.pose||0]);if(by&&by.x!==undefined){e.fx=by.x;e.fz=by.z}}e.hp-=amt;e.hitT=G.t;
+const LOW=[1,.85,.7]; // a smaller target is hit less. In cover, keeping low helps a little more
+function hurt(e,amt,by){if(e.gone||e.dead||e.hp<=0)return;if(e.town)harm(e,by,amt);else if(by&&by.p&&by.p!==e.p&&shielded(e)&&aimedAt(by,e))by.p.guilt=Math.min(160,(by.p.guilt||0)+amt*.06);if(e.arm==='inf'){{const q=covered(e,by),w=e.pose||0;amt*=q<1?q*(1-w*.1):LOW[w]}if(by&&by.x!==undefined){e.fx=by.x;e.fz=by.z}}e.hp-=amt;e.hitT=G.t;
   const p=e.p;if(p&&by&&by.p!==p){if(e.isB||e.d.haul){if(G.t-p.alertT>14){p.alertT=G.t;say(p,e.isB?(e.d.civ?'Our people are under attack':'Our base is under attack'):'Haulers under attack',e.x,e.z,'warn')}p.alert={x:e.x,z:e.z,t:G.t}}
     e.hb=by;if(!e.isB&&!e.d.haul&&e.o.t==='idle'&&!quiet(e)&&!e.tg&&by.hp>0&&canHit(e,by))e.tg=by}
   if(e.hp<=0)e.isB?killB(e,by):kill(e,by);}
@@ -254,7 +284,7 @@ let HX=new Float32Array(0),HZ=HX,HL_=HX,HA=new Uint8Array(0); // flat copies: mo
 function hashUnits(){hHead.fill(-1);const U=G.units;if(hNext.length<U.length)hNext=new Int32Array(U.length*2);if(HX.length<U.length){const n=U.length*2;HX=new Float32Array(n);HZ=new Float32Array(n);HL_=new Float32Array(n);HA=new Uint8Array(n)}
   for(let i=0;i<U.length;i++){const u=U[i],h=clamp(u.z/HS|0,0,HN-1)*HN+clamp(u.x/HS|0,0,HN-1);hNext[i]=hHead[h];hHead[h]=i;u.ix=i;HX[i]=u.x;HZ[i]=u.z;HL_[i]=u.d.hl;HA[i]=u.d.mv===3?u.d.plane?2:1:0}}
 function around(x,z,r,fn){const a=clamp((x-r)/HS|0,0,HN-1),b=clamp((x+r)/HS|0,0,HN-1),c=clamp((z-r)/HS|0,0,HN-1),d=clamp((z+r)/HS|0,0,HN-1),U=G.units;
-  for(let j=c;j<=d;j++)for(let i=a;i<=b;i++)for(let k=hHead[j*HN+i];k>=0;k=hNext[k]){const u=U[k];if(!u.dead)fn(u)}}
+  for(let j=c;j<=d;j++)for(let i=a;i<=b;i++)for(let k=hHead[j*HN+i];k>=0;k=hNext[k]){const u=U[k];if(u&&!u.dead)fn(u)}}
 
 /* ---------- orders ---------- */
 // parking places round a point: big hulls first in the middle, smaller units fill in around them, nobody on top of anybody
@@ -365,7 +395,7 @@ function steer(u,dx,dz,s,dd){const d=u.d,air=d.mv===3,look=(d.arm==='ship'?6:1.4
   if(ang&&!air){const p=d.hl+1.4,free=t=>{const C=Math.cos(t),S=Math.sin(t);return passable(d.mv,cellOf(clamp(u.x+(dx*C-dz*S)*p,1,WORLD-1),clamp(u.z+(dx*S+dz*C)*p,1,WORLD-1)))};if(!free(ang)){if(free(-ang))ang=-ang;else{ang=0;k=Math.min(k,.5)}}}
   u.avA=ang;u.avK=k}
 function go(u,g,dt){let[dx,dz,dd]=heading(u,g);u.moving=1;let s=u.sp;if(u.arm==='inf'&&u.pm!=='auto'&&u.pose)s*=u.pose===2&&!(G.T[cellOf(u.x,u.z)]===1)?.35:u.pose===1?.65:1;
-  const pc=u.o.t==='form'?u.fp:u.pace;if(pc&&s>pc)s=pc;
+  const pc=u.o.t==='form'?u.fp:u.pace;if(pc&&s>pc&&!u.dash)s=pc;if(u.dash)s*=1.2;
   if((G.tick+u.id)%(G.units.length>500?5:3)===0)steer(u,dx,dz,s,dd);if(u.avA){const C=Math.cos(u.avA),S=Math.sin(u.avA),x=dx*C-dz*S;dz=dx*S+dz*C;dx=x}u.ws=s;s*=u.sq>.4?1:u.avK;
   const want=Math.atan2(dz,dx),turn=u.arm==='inf'?14:u.arm==='ship'?1.6:4.5,da=angd(u.a,want);u.a+=clamp(da,-turn*dt,turn*dt);
   if(u.arm!=='inf'){const k=Math.max(0,Math.cos(da));s*=u.arm==='ship'?.35+.65*k:.15+.85*k}
@@ -411,6 +441,7 @@ function fire(u,e,isB){const d=u.d,w=d.wh||d.w,dmg=(isB?d.dmg*(1+.25*(u.lvl-1)):
 function stepShots(dt){const S=G.shots;for(let i=S.length-1;i>=0;i--){const s=S[i];s.t+=dt;const f=Math.min(1,s.t/s.T);if(!s.spl&&s.e.hp>0&&!s.e.gone){s.tx=s.e.x;s.tz=s.e.z;s.ty=(s.e.y||0)+.8}
     s.x=s.sx+(s.tx-s.sx)*f;s.z=s.sz+(s.tz-s.sz)*f;s.y=s.sy+(s.ty-s.sy)*f+Math.sin(f*Math.PI)*s.arc;
     if(f>=1){S[i]=S[S.length-1];S.pop();emit('hit',{x:s.x,y:s.y,z:s.z,s:s.spl?s.spl*.4:.5,k:s.w});
+      if(s.spl>=2&&s.y<2.5)pit(s.x,s.z);
       if(s.spl){around(s.x,s.z,s.spl+2,e=>{if(isAir(e))return;const d=edist({x:s.x,z:s.z},e);if(d<s.spl&&(e.p!==s.by.p))hurt(e,s.dmg*DMG[s.w][e.arm]*(1-.6*d/s.spl),s.by)});
         const L=[...G.bridges],R=Math.ceil((s.spl+2)/CS),X=s.x/CS|0,Y=s.z/CS|0,Q=new Set();for(let j=-R;j<=R;j++)for(let i=-R;i<=R;i++)if(X+i>=0&&Y+j>=0&&X+i<N&&Y+j<N){const b=G.bg[(Y+j)*N+X+i];if(b&&!Q.has(b)){Q.add(b);L.push(b)}}for(let i=0;i<L.length;i++){const b=L[i];if(Math.abs(b.x-s.x)>s.spl+(b.bridge?60:7)||Math.abs(b.z-s.z)>s.spl+(b.bridge?60:7))continue;if(b.hp>0&&b.p!==s.by.p&&!(b.bridge&&s.e!==b)){const d=edist({x:s.x,z:s.z},b);if(d<s.spl*.7)hurt(b,s.dmg*DMG[s.w].bld*(b.d.civ&&s.e!==b?.25:1)*(1-.5*d/s.spl),s.by)}}}
       else if(s.e.hp>0&&!s.e.gone)hurt(s.e,s.dmg*DMG[s.w][s.e.arm],s.by)}}}
@@ -451,6 +482,7 @@ function think(u,dt){const o=u.o,d=u.d;u.moving=0;if(u.cd>0)u.cd-=dt;
     if(d.orbit)u.bank=0}
   if(u.gb){if(!alive(u.gb)||G.t>u.gbT||o.t==='move'||o.t==='idle')u.gb=null;else if(edist(u,u.gb)<=u.rng){u.gbT=G.t+2;u.tg=u.gb;engage(u,dt,false);return}} // something is in the way: shoot it
   if(u.st!=='normal'&&(stance(u,dt,slow)||u.o!==o))return;
+  if(u.arm==='inf'&&d.dmg&&d.mv===0&&(u.cs>=0||slow)&&takeCover(u,dt,slow))return;
   switch(u.o.t){
   case'form':return inForm(u,dt,slow);
   case'guard':case'recce':case'explore':case'snd':return task(u,dt,slow);
@@ -487,7 +519,7 @@ function think(u,dt){const o=u.o,d=u.d;u.moving=0;if(u.cd>0)u.cd-=dt;
     return}
   default: // idle: guard the spot
     if(d.haul&&!u.p.human||d.haul&&u.job){u.o={t:'haul'};return}
-    if(u.arm==='inf'&&slow&&d.mv===0&&u.st!=='hold'&&G.t-u.hitT<1.2&&G.t>u.cvT&&!u.perch){u.cvT=G.t+9;const c=coverFrom(u,u.fx,u.fz);if(c>=0&&c!==cellOf(u.x,u.z)){u.o={t:'move',x:cx(c),z:cz(c),key:'c'+c,gx:cx(c),gz:cz(c),gr:.6};u.los=undefined;return}}
+    if(u.arm==='inf'&&slow&&d.mv===0&&!u.tg&&u.st!=='hold'&&G.t-u.hitT<1.2&&G.t>u.cvT&&!u.perch){u.cvT=G.t+9;const c=coverFrom(u,u.fx,u.fz);if(c>=0&&c!==cellOf(u.x,u.z)){u.o={t:'move',x:cx(c),z:cz(c),key:'c'+c,gx:cx(c),gz:cz(c),gr:.6};u.los=undefined;return}}
     if(u.k==='rescue'&&u.st!=='hold'&&(G.tick+u.id)%10===0&&!u.drop&&u.landT<G.t){const e=loadOf(u)<d.carry?sarFind(u,u.x,u.z):null;if(e){e.aid=u;u.o={t:'sar',e,hx:u.x,hz:u.z,home:null,w:0};return}}
     if(d.heal&&u.arm==='inf'&&!u.perch&&u.st!=='hold'&&(G.tick+u.id)%12===0&&!(u.aidT>G.t)){const e=patient(u,u.x,u.z);if(e){e.aid=u;u.los=undefined;u.o={t:'aid',e,hx:u.x,hz:u.z};return}}
     if(d.dmg&&!quiet(u)){const S=u.st;if(slow&&!alive(u.tg))u.tg=acquire(u,d.min||S==='hold'?u.rng:u.rng+(S==='aggr'?11:2));if(u.tg){if(u.ax===undefined){u.ax=u.x;u.az=u.z}engage(u,dt,S!=='hold'&&hyp(u.x-u.ax,u.z-u.az)<(S==='aggr'?32:9));return}
