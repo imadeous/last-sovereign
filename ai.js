@@ -89,7 +89,7 @@ function newBat(p,A){const min=G.t/60,data=has(p,'data'),L=[],n={};for(const b o
   for(const k in A.doc.w){if(k==='siege'&&!data||k==='air'&&!has(p,'hangar')||k==='drop'&&(!has(p,'hangar')||A.sk<1||min<5)||k==='raid'&&n.raid)continue;if(!has(p,'factory')&&(k==='armor'||k==='raid'||k==='siege'))continue;
     let w=A.doc.w[k]*BAT[k].ter[t.k]*Math.sqrt(BAT[k].ter[mdl.k])*(A.learn[k]||1)/(1+1.3*(n[k]||0));
     if(k==='siege')w*=clamp(.4+turrets/500,.4,3);if(k==='raid')w*=turrets>900?.6:1.2;if(k==='air')w*=clamp(1.4-(f?flakAt(A,f.x,f.z):0)/900,.15,1.4);if(A.cut&&k!=='air'&&k!=='drop')w*=.3;L.push([k,w])}
-  const k=pickW(L)||'mixed',sc=clamp((.55+min*.085)*(.7+.3*p.diff)*(k==='raid'?.8:k==='drop'?1:1.1)*Math.sqrt(p.cap/250+.4),.6,4.2),r=roster(A,k),want={};let size=0;
+  const k=pickW(L)||'mixed',sc=clamp((.55+min*.085)*(.7+.3*p.diff)*(k==='raid'?.8:k==='drop'?1:1.1)*Math.sqrt(p.cap/250+.4)*(p.diff<.8?.75:1),.6,4.2),r=roster(A,k),want={};let size=0;
   for(const q in r){want[q]=Math.max(k==='drop'?r[q]:r[q]>=1?1:0,Math.round(r[q]*(k==='drop'?1.1:sc)));want[q]=Math.round(want[q]);size+=want[q]}
   const b={k,us:[],want,size,st:'form',t0:G.t,t:G.t,p0:0,x:0,z:0,op:null,T:null,sp:0,seen:false,lift:null};const av=avenues(p,A),a=av.length?av[A.bats.length%Math.min(3,av.length)].d:threatDir(p,A)+(A.bats.length%3-1)*.7,R=30;b.x=p.bx+DM.cos(a)*R;b.z=p.bz+DM.sin(a)*R;A.bats.push(b);return b}
 const threatDir=(p,A)=>{const f=mainFoe(p,A);return A.hit&&G.t-A.hit.t<90?DM.atan2(A.hit.z-p.bz,A.hit.x-p.bx):f?DM.atan2(f.z-p.bz,f.x-p.bx):DM.atan2(WORLD/2-p.bz,WORLD/2-p.bx)};

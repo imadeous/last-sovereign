@@ -194,7 +194,7 @@ function mkUnit(k,p,x,z){const d=UNITS[k],t=p.A.trait,h=p.tech[d.cat],m=s=>(t.ca
   if(d.carry)u.cargo=[];if(d.plane){u.ammo=d.ammo;u.fly=0}else if(d.mv===3)u.y=d.alt;
   G.units.push(u);p.pop++;return u;}
 function spawnNear(k,p,x,z){const mv=UNITS[k].mv;let c=nearPass(mv,cellOf(x,z),30);const u=mkUnit(k,p,c<0?x:mv===3?x:cx(c)+(G.R()-.5),c<0?z:mv===3?z:cz(c)+(G.R()-.5));return u;}
-function kill(u,by){if(u.dead)return;if(by)judge(u,by);u.dead=1;u.hp=0;u.p.pop--;u.p.lost++;if(!u.d.mv&&u.arm!=='inf')pit(u.x,u.z);if(u.cargo)for(const c of u.cargo){if(u.arm==='air'&&c.arm==='inf'&&!u.p.dead&&u.y>3&&G.R()<.45){const a=G.R()*6.28;jump(c,u,u.x+DM.cos(a)*5,u.z+DM.sin(a)*5);continue}if(u.arm==='ship'&&c.arm==='inf'&&!u.p.dead&&G.R()<.55){overboard(c,u);continue}c.dead=1;u.p.pop--}
+function kill(u,by){if(u.dead)return;if(by)judge(u,by);u.dead=1;u.hp=0;u.p.pop--;u.p.lost++;if(!u.d.mv&&u.arm!=='inf')pit(u.x,u.z);if(u.cargo)for(const c of u.cargo.filter(c=>!c.dead)){if(u.arm==='air'&&c.arm==='inf'&&!u.p.dead&&u.y>3&&G.R()<.45){const a=G.R()*6.28;jump(c,u,u.x+DM.cos(a)*5,u.z+DM.sin(a)*5);continue}if(u.arm==='ship'&&c.arm==='inf'&&!u.p.dead&&G.R()<.55){overboard(c,u);continue}c.dead=1;u.p.pop--}
   emit(u.arm==='inf'?'die':u.d.tiny?'pop':'boom',{x:u.x,y:u.y,z:u.z,s:u.d.r,u,px:by?by.x:u.x,pz:by?by.z:u.z,w:by&&by.d?(by.d.wh||by.d.w):''});
   if(u.d.crew&&!u.p.dead&&!u.over){const[ck,n]=u.d.crew,air=u.arm==='air';let s=0,sea=0;for(let i=0;i<n;i++)if(G.R()<(air?.55:.7)){const a=G.R()*6.28,r=air?G.R()*2:u.d.r+1+G.R()*2.5,x=clamp(u.x+DM.cos(a)*r,3,WORLD-3),z=clamp(u.z+DM.sin(a)*r,3,WORLD-3),wet=G.T[cellOf(x,z)]===1&&!G.gp[cellOf(x,z)],w=wet||air?mkUnit(ck,u.p,x,z):spawnNear(ck,u.p,x,z);w.hp=w.max*(wet?.5:.7);s++;if(air){w.val=1;w.y=w.py=Math.max(3,u.y);w.para=1;const c=wet?nearPass(0,cellOf(x,z),8):-1;w.jx=c<0?x:cx(c);w.jz=c<0?z:cz(c);if(wet&&c<0)sea++}else if(wet){w.adrift=1;sea++}}
     if(s)say(u.p,(ck==='pilot'?s>1?s+' airmen':'Pilot':s>1?s+' survivors':'Survivor')+(sea?' in the water. A rescue helicopter or boat can save them':air?' bailed out. Send a team or a helicopter to bring them home':' ashore'),u.x,u.z,'warn')}
@@ -627,7 +627,7 @@ function step(){if(!G)return;const dt=DT;G.t+=dt;G.tick++;G.fb=3;
   for(let i=0;i<U.length;i++)if(!U[i].dead)physics(U[i],dt);
   stepShots(dt);defenses(dt);
   if(G.tick%4===0)townTick(dt*4);if(G.tick%15===0)civTick(1);if(G.tick%2===0)fogTick();
-  let w=0;for(let i=0;i<U.length;i++){const u=U[i];if(!u.dead&&!u.boarded)U[w++]=u;else u.boarded=0}U.length=w;
+  let w=0;for(let i=0;i<U.length;i++){const u=U[i];if(u.cargo&&u.cargo.some(c=>c.dead))u.cargo=u.cargo.filter(c=>!c.dead);if(!u.dead&&!u.boarded)U[w++]=u;else u.boarded=0}U.length=w;
   if(G.tick%15===0){for(const p of G.players)if(!p.dead){const live=G.blds.some(b=>b.p===p&&(b.k==='hq'||b.d.makes&&!b.d.sea));if(!live)fall(p)}
     const left=G.players.filter(p=>!p.dead),H=G.players.filter(p=>p.human);if(!G.over&&(left.length===1||H.length&&H.every(p=>p.dead))){G.over={win:H.length?H.some(p=>!p.dead):null,p:left[0]};emit('over',{})}}}
 function fall(p){p.dead=true;if(p.human)emit('out',{to:p.i});p.lab=[];for(const u of[...G.units])if(u.p===p)kill(u,null);G.hold=1;for(const b of[...G.blds])if(b.p===p){if(b.d.civ)b.p=null;else killB(b,null)}G.hold=0;rebuildNav();for(const t of G.towns)if(t.p===p)t.p=null;recount();for(const q of G.players)say(q,p.A.n+' has fallen',null,null,'warn')}
