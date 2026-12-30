@@ -3,12 +3,12 @@
 //        d delay s | a attack s | t filter 'lowpass','bandpass','highpass' | q filter sharpness | j random pitch spread (0.1 = 10%)
 // opts:  gap = shortest time in ms before the same sound may start again
 const SFX={},LOOPS={};
-const sfx=(name,layers,opts={})=>{SFX[name]={L:layers,gap:opts.gap??70}};
+const sfx=(name,layers,opts={})=>{SFX[name]={L:layers,gap:opts.gap??70,big:/^(boom|crash|gun_(b_)?(cannon|he|light|medium|heavy|arty|destro))/.test(name)}}; // big ones still get through when a battle is loud
 const S={ctx:null,on:true,last:{},voices:0,
   start(){if(!this.ctx)try{this.ctx=new(window.AudioContext||webkitAudioContext)();const n=this.ctx.sampleRate*2,b=this.buf=this.ctx.createBuffer(1,n,this.ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;this.out=this.ctx.createGain();this.out.gain.value=.3;const c=this.ctx.createDynamicsCompressor();this.out.connect(c);c.connect(this.ctx.destination)}catch{}if(this.ctx&&this.ctx.state==='suspended')this.ctx.resume()},
   ok(k,g){const t=performance.now();if(!this.on||!this.ctx||t-(this.last[k]||0)<g)return false;this.last[k]=t;return true},
   // v 0..1 loudness, pan -1..1 left to right
-  play(name,v=1,pan=0){const s=SFX[name];if(!s||v<=.01||this.voices>42||!this.ok(name,s.gap))return false;const c=this.ctx,t0=c.currentTime;let out=this.out;if(pan&&c.createStereoPanner){out=c.createStereoPanner();out.pan.value=clamp(pan,-.8,.8);out.connect(this.out)}
+  play(name,v=1,pan=0){const s=SFX[name];if(!s||v<=.01||this.voices>(s.big?56:36)||!this.ok(name,s.gap))return false;const c=this.ctx,t0=c.currentTime;let out=this.out;if(pan&&c.createStereoPanner){out=c.createStereoPanner();out.pan.value=clamp(pan,-.8,.8);out.connect(this.out)}
     for(const L of s.L){const t=t0+(L.d||0),g=c.createGain(),j=1+(Math.random()*2-1)*(L.j??.06),f0=Math.max(20,L.f[0]*j),f1=Math.max(20,(L.f[1]??L.f[0])*j),pk=Math.max(.0011,L.v*v);let o;
       if(L.k==='n'){o=c.createBufferSource();o.buffer=this.buf;o.loop=true;const q=c.createBiquadFilter();q.type=L.t||'lowpass';q.Q.value=L.q||.7;q.frequency.setValueAtTime(f0,t);q.frequency.exponentialRampToValueAtTime(f1,t+L.l);o.connect(q).connect(g);o.start(t,Math.random())}
       else{o=c.createOscillator();o.type=L.k;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+L.l);o.connect(g);o.start(t)}
@@ -168,3 +168,5 @@ sfx('cricket',[0,.05,.1,.15,.3,.35,.4,.45].map(d=>({k:'sine',f:[4100],l:.028,v:.
 sfx('birds_up',[0,.07,.13,.2,.28,.37,.47,.58,.7].map((d,i)=>({k:'n',f:[1500,500],t:'bandpass',q:.9,l:.06,v:.22-i*.018,d,a:.012})).concat([{k:'sine',f:[2600,1900],l:.09,v:.05,d:.1,a:.01},{k:'sine',f:[2800,2000],l:.09,v:.05,d:.32,a:.01}]),{gap:3000});
 
 /* ========== end ENVIRONMENT ========== */
+/* ---------- the mix: one table that keeps families level after measuring them all (tools: loud.py). Small arms < launchers < tank guns < heavy guns < explosions ---------- */
+for(const[k,f]of Object.entries({gun_mortar:.45,gun_gren:.52,gun_snipe:.72,gun_light:.85,gun_medium:.85,gun_b_cannon:.92,gun_heavy:1.08,gun_arty:1.15,gun_destro:1.15,boom_heavy:1.25,boom_ship:1.15,boom_big:1.1,door_dockyard:.45,hit_sea:.75,hit:1.3}))SFX[k].L=SFX[k].L.map(l=>({...l,v:l.v*f}));
