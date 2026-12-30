@@ -1,6 +1,6 @@
 // Covert operations: a small infantry team that nobody has noticed sends up its drone, looks, and picks a job that suits its people.
 const MIS={recon:['Recon','watching the enemy'],snipe:['Sniper hunt','picking off soldiers one by one'],ambush:['Ambush','waiting for vehicles'],raid:['Raid','hitting a weaker squad'],sabotage:['Sabotage','going for a building'],seize:['Seizure','taking a building with the engineer'],infil:['Infiltration','slipping the spy in']};
-const REACHOF={snipe:20.5,rock:13.6,gren:11,mortar:18,mgun:11.2,rifle:10.5,spec:12.5};
+const REACHOF={snipe:20.5,rock:13.6,gren:11,mortar:16,mgun:11.2,rifle:10.5,spec:12.5};
 const OPS=()=>G.cops||(G.cops=[]);
 // how close an enemy must be to notice someone. 0: in plain sight
 const hid=e=>e.d.stealth?6:e.sneak&&G.t-e.shotT>3.5&&G.t-e.hitT>3?10:0;

@@ -461,7 +461,7 @@ function acquire(u,r){let best=null,bs=-1;const w=DMG[u.d.wh||u.d.w];
   if(u.d.hit.includes('g')){let bd=r;for(const b of G.mil){if(b.gone||b.p===u.p||Math.abs(b.x-u.x)>r+6||Math.abs(b.z-u.z)>r+6)continue;const d=edist(u,b)-(b.d.gun?6:0);if(d<bd&&edist(u,b)<=r&&!(u.d.min&&d<u.d.min)){bd=d;best=b}}}
   return best;}
 function fire(u,e,isB){const d=u.d,w=d.wh||d.w,dmg=(isB?d.dmg*(1+.25*(u.lvl-1)):u.dmg*(hAt(u.x,u.z)-hAt(e.x,e.z)>1.3&&u.d.mv!==3&&!isAir(e)?1.15:1)*(u.st==='push'&&!d.tur&&(u.o.t==='amove'||u.o.t==='form'&&!u.o.F.done)?.65:1)),n=d.twin?2:1,h=isB?2.2:u.d.mv===3?u.y:u.perch?4.6:u.arm==='inf'?[1.2,.9,.36][u.pose]:u.arm==='ship'?1.8:1.5,ta=isB||d.tur?u.ta:u.a,gx=d.gx,len=gx?gx[1]:isB?1.4:d.mv===3?(w==='rocket'?.2:w==='he'?d.plane?0:.65*d.r:d.r*.8):d.r*(d.tur?1.5:1),pyl=!isB&&d.mv===3&&w==='rocket'?(u.sd=-u.sd)*d.r*.65:0,stick=!isB&&d.plane&&w==='he'?(d.ammo-u.ammo-(d.ammo-1)/2)*1.2:0,ux=gx?u.x+DM.cos(u.a)*gx[0]:u.x,uz=gx?u.z+DM.sin(u.a)*gx[0]:u.z;
-  u.shotT=G.t;const ex=e.x+DM.cos(u.a)*stick,ez=e.z+DM.sin(u.a)*stick,ey=(e.y||0)+(e.isB?1:e.pose===2?.25:.7);
+  u.shotT=G.t;const ex=stick?e.x+DM.cos(u.a)*stick:e.x,ez=stick?e.z+DM.sin(u.a)*stick:e.z,ey=(e.y||0)+(e.isB?1:e.pose===2?.25:.7);
   for(let i=0;i<n;i++){const o=n>1?(i-.5)*.9:pyl,x=ux+DM.cos(ta)*len-DM.sin(ta)*o,z=uz+DM.sin(ta)*len+DM.cos(ta)*o;
     if(w==='mg'||w==='snipe'||w==='flak'){emit('trace',{x,y:h,z,tx:ex+(G.R()-.5)*.8,ty:ey,tz:ez+(G.R()-.5)*.8,k:w,u});hurt(e,dmg*DMG[w][e.arm]*(.85+G.R()*.3),u)}
     else{const dist=hyp(ex-x,ez-z),sp=w==='rocket'?d.plane?52:24:d.arc?20:42,bomb=d.plane&&w==='he';emit('muzzle',{x,y:h,z,a:ta,k:w,u});
