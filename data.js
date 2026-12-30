@@ -55,7 +55,7 @@ const UNITS = {
   rifle: {n:'Rifleman',         cat:'inf',m:12, e:2, t:3,  hp:60, sp:4.6,r:.42,rng:11,dmg:7,  cd:.55,w:'mg',    hit:'ga',vis:8, d:'Cheap line infantry. Best in numbers.'},
   mgun:  {n:'Machine gunner',   cat:'inf',m:22, e:3, t:5,  hp:85, sp:4,  r:.45,rng:12,dmg:7,  cd:.22,w:'mg',    hit:'ga',vis:8, d:'Tears through infantry.'},
   gren:  {n:'Grenadier',        cat:'inf',m:24, e:4, t:5,  hp:70, sp:4.4,r:.42,rng:12,dmg:26, cd:1.8,w:'he',    hit:'g', vis:8, spl:2.4,d:'Splash damage against crowds and buildings.'},
-  mortar:{n:'Mortar gunner',    cat:'inf',m:50, e:8, t:9,  hp:60, sp:3.7,r:.42,rng:20,min:7,dmg:28,cd:3.6,w:'he', hit:'g', vis:8, spl:2.8,arc:1,req:'factory',d:'Lobs bombs over walls and out of reach of sentry guns. Has to stop and set up. Helpless up close.'},
+  mortar:{n:'Mortar gunner',    cat:'inf',m:50, e:8, t:9,  hp:60, sp:3.7,r:.42,rng:18,min:7,dmg:28,cd:3.6,w:'he', hit:'g', vis:8, spl:2.8,arc:1,req:'factory',d:'Lobs bombs over walls and out of reach of sentry guns. Has to stop and set up. Helpless up close.'},
   rock:  {n:'Rocketeer',        cat:'inf',m:30, e:6, t:6,  hp:65, sp:4,  r:.44,rng:15,dmg:42, cd:2.4,w:'rocket',hit:'ga',vis:9, d:'Kills tanks and aircraft. Weak to infantry.'},
   snipe: {n:'Sniper',           cat:'inf',m:45, e:6, t:9,  hp:50, sp:4,  r:.42,rng:23,dmg:32, cd:2.6,w:'snipe', hit:'g', vis:13,req:'data',d:'One shot, one soldier, from far away.'},
   medic: {n:'Combat medic',     cat:'inf',m:28, e:5, t:7,  hp:70, sp:4.8,r:.42,vis:8, heal:'inf',d:'Goes to injured infantry nearby by itself and heals them, then returns to its post.'},

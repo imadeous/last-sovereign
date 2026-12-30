@@ -155,7 +155,7 @@ void main(){int vi=int(position.x+.5);vN=vO=vW=vC=vB=vec3(0.);vE=vM=vec4(0.);vG=
  int pg=int(iR.x+.5);ivec2 at=ivec2((pg&3)*512+vi*2,pg>>2);vec4 A=texelFetch(uGeo,at,0),B=texelFetch(uGeo,at+ivec2(1,0),0);
  uint qn=uint(A.w),qc=uint(B.x),qm=uint(B.y),q1=uint(B.z),q2=uint(B.w); // whole numbers below 2^24, exact in a float
  vec2 o=vec2(float(qn&4095u),float(qn>>12))/4095.*2.-1.;vec3 n=vec3(o.x,1.-abs(o.x)-abs(o.y),o.y);if(n.y<0.)n.xz=(1.-abs(n.zx))*vec2(n.x<0.?-1.:1.,n.z<0.?-1.:1.);n=normalize(n);
- vec3 p=A.xyz;float mat=float(qm&15u);bool turret=false,road=mat==4.;float lie=0.;int id=int(qm>>4);int fl=int(iR.z+.5);
+ vec3 p=A.xyz;float mat=float(qm&15u);bool turret=false,road=mat==4.;float lie=0.;int id=int(qm>>4);int fl=int(iR.z);if((fl&2)!=0)vK.y=0.; // flags are whole numbers up to 2^23, where adding .5 would round. Aircraft use the state bits for gear and bomb bays
  float rec=max(iQ.w-1.,0.),side=rec>1.5?1.:0.;rec-=2.*side; // how far the gun has run back, and which barrel fired
  vC=vec3(float(qc&255u),float((qc>>8)&255u),float(qc>>16))/255.;vE=vec4(float(q1&4095u),float(q2&4095u),float(q1>>12),float(q2>>12))/200.;
  if(id>0){ivec2 q=ivec2((id&63)*4,id>>6);vec4 a0=texelFetch(uAni,q,0),a1=texelFetch(uAni,q+ivec2(1,0),0),a2=texelFetch(uAni,q+ivec2(2,0),0);int t=int(a0.x+.5),nd=int(a2.w+.5);
