@@ -8,7 +8,7 @@ const mixOf=us=>{const c={n:us.length,at:0,he:0,c4:0,snipe:0,mg:0,eng:0,spy:0,me
 const might=us=>us.reduce((s,u)=>s+(u.d.dmg?u.d.m*(.4+.6*u.hp/u.max):0),0);
 const teamMid=us=>{let x=0,z=0;for(const u of us){x+=u.x;z+=u.z}return[x/us.length,z/us.length]};
 // only what this side can really see right now, or buildings it has already found
-function contacts(p,op){const U=[],B=[],M=[];if(p.human){for(const e of G.units)if(e.p!==p&&!e.dead&&G.vis[cellOf(e.x,e.z)]===2&&(!hid(e)||seenBy(p,e)))U.push(e);for(const b of G.mil)if(b.p!==p&&b.seen&&!b.gone)B.push(b)}
+function contacts(p,op){const U=[],B=[],M=[];if(p.human){for(const e of G.units)if(e.p!==p&&!e.dead&&visOf(p)[cellOf(e.x,e.z)]===2&&(!hid(e)||seenBy(p,e)))U.push(e);for(const b of G.mil)if(b.p!==p&&knowsB(p,b)&&!b.gone)B.push(b)}
   else if(p.ai&&p.ai.u){for(const o of p.ai.u.values())if(G.t-o.t<4&&alive(o.e))U.push(o.e);for(const o of p.ai.b.values())if(!o.e.gone&&o.e.p&&o.e.p!==p&&!o.e.d.civ&&!o.e.d.wall&&!shielded(o.e))B.push(o.e)}
   if(op){for(const e of U)op.mem.set(e,{d:e.d,hp:e.hp,max:e.max,x:e.x,z:e.z,t:G.t});for(const[e,o]of op.mem)if(!alive(e)||G.t-o.t>35)op.mem.delete(e);else if(o.t<G.t)M.push(o)}return{U,B,M}} // M: seen a moment ago, may still be there
 const threat=(C,x,z,r)=>{let s=0;for(const e of C.U)if(e.d.dmg&&!isAir(e)&&hyp(e.x-x,e.z-z)<r)s+=e.d.m*(.4+.6*e.hp/e.max);for(const e of C.M)if(e.d.dmg&&e.d.mv!==3&&hyp(e.x-x,e.z-z)<r)s+=e.d.m*.7;for(const b of C.B)if(b.d.gun&&hyp(b.x-x,b.z-z)<r+4)s+=b.d.m*1.5;return s};
@@ -23,8 +23,8 @@ function endOp(op){for(const u of op.us)if(u.cop===op){free(u);u.copT=G.t+op.coo
 const sayOp=(op,m,x,z,s='ready')=>{const n=op.us.length&&op.us[0].team&&op.us.every(u=>u.team===op.us[0].team)?'Team '+op.us[0].team:'Covert team';say(op.p,n+': '+m,x,z,s)};
 
 // where to look first: known enemies nearby, or else the side we know least about
-function lookAt(op,x,z){const C=contacts(op.p,op);let b=null,bd=op.far||115;for(const e of[...C.U,...C.B]){if(!e.isB&&shielded(e))continue;const d=hyp(e.x-x,e.z-z);if(d<bd){bd=d;b=e}}if(b)return[Math.atan2(b.z-z,b.x-x),Math.min(48,Math.max(16,bd))];
-  if(op.hint)return[Math.atan2(op.hint.z-z,op.hint.x-x),46];let a=0,bs=-1e9;const out=Math.atan2(z-op.p.bz,x-op.p.bx);for(let i=0;i<12;i++){const q=i*.5236,X=x+Math.cos(q)*45,Z=z+Math.sin(q)*45;if(X<8||Z<8||X>WORLD-8||Z>WORLD-8)continue;const s=(op.p.human?(G.vis[cellOf(X,Z)]===0?2:G.vis[cellOf(X,Z)]===1?1:0):1)+Math.cos(q-out)*1.3+G.R()*.4;if(s>bs){bs=s;a=q}}return[a,45]}
+function lookAt(op,x,z){const C=contacts(op.p,op);let b=null,bd=op.far||115;for(const e of[...C.U,...C.B]){if(!e.isB&&shielded(e))continue;const d=hyp(e.x-x,e.z-z);if(d<bd){bd=d;b=e}}if(b)return[DM.atan2(b.z-z,b.x-x),Math.min(48,Math.max(16,bd))];
+  if(op.hint)return[DM.atan2(op.hint.z-z,op.hint.x-x),46];let a=0,bs=-1e9;const out=DM.atan2(z-op.p.bz,x-op.p.bx);for(let i=0;i<12;i++){const q=i*.5236,X=x+DM.cos(q)*45,Z=z+DM.sin(q)*45;if(X<8||Z<8||X>WORLD-8||Z>WORLD-8)continue;const s=(op.p.human?(visOf(op.p)[cellOf(X,Z)]===0?2:visOf(op.p)[cellOf(X,Z)]===1?1:0):1)+DM.cos(q-out)*1.3+G.R()*.4;if(s>bs){bs=s;a=q}}return[a,45]}
 const flyTo=(op,x,z)=>{if(alive(op.dr)&&!(op.dr.life<G.t))orderMove([op.dr],clamp(x,4,WORLD-4),clamp(z,4,WORLD-4))};
 
 // the team's people decide the job: every option is weighed against what stands around the target
@@ -40,11 +40,11 @@ function planOp(op){const C=contacts(op.p,op),m=mixOf(op.us),me=Math.max(1,might
   op.C=C;if(best){[op.mi,op.T]=best}else{let e=null,bd=1e9;for(const q of[...C.B,...C.U,...C.M]){const d=hyp(q.x-x,q.z-z);if(d<bd&&d<(op.far||90)&&q.d.mv!==3){bd=d;e=q}}op.mi='recon';op.T=null;op.see=e||null;if(!e)return false}
   const t=op.T||op.see;op.tx=t.x;op.tz=t.z;return true}
 // each soldier gets a spot at the reach of their own weapon, in cover, away from other eyes
-function placeOp(op){const T=op.T||op.see,C=contacts(op.p,op),[mx,mz]=teamMid(op.us),a0=Math.atan2(mz-op.tz,mx-op.tx),half=T.isB?Math.max(T.w,T.h)*CS/2:0,got=[];
+function placeOp(op){const T=op.T||op.see,C=contacts(op.p,op),[mx,mz]=teamMid(op.us),a0=DM.atan2(mz-op.tz,mx-op.tx),half=T.isB?Math.max(T.w,T.h)*CS/2:0,got=[];
   for(const u of op.us){const back=!u.d.dmg,r=op.mi==='recon'?u.k==='snipe'?25:22:(back?u.k==='eng'&&op.mi==='seize'||u.k==='spy'?14:19:(REACHOF[u.k]||11))+half;let b=null,bs=1e9;
-    for(let i=0;i<18;i++){const a=a0+(i%2?1:-1)*Math.ceil(i/2)*.14,q=r*(i%3===2?.93:1),x=op.tx+Math.cos(a)*q,z=op.tz+Math.sin(a)*q;if(x<6||z<6||x>WORLD-6||z>WORLD-6||!passable(0,cellOf(x,z))||G.bg[cellOf(x,z)])continue;let s=cover({x,z,p:u.p},{x:op.tx,z:op.tz})*3+Math.abs(a-a0)*.8+hyp(x-u.x,z-u.z)*.02;
+    for(let i=0;i<18;i++){const a=a0+(i%2?1:-1)*Math.ceil(i/2)*.14,q=r*(i%3===2?.93:1),x=op.tx+DM.cos(a)*q,z=op.tz+DM.sin(a)*q;if(x<6||z<6||x>WORLD-6||z>WORLD-6||!passable(0,cellOf(x,z))||G.bg[cellOf(x,z)])continue;let s=cover({x,z,p:u.p},{x:op.tx,z:op.tz})*3+Math.abs(a-a0)*.8+hyp(x-u.x,z-u.z)*.02;
       for(const g of got)if(hyp(g[0]-x,g[1]-z)<2.1)s+=5;for(const e of C.U)if(e.d.dmg&&e!==T){const d=hyp(e.x-x,e.z-z);if(d<12)s+=(12-d)*.5}for(const e of C.B)if(e.d.gun&&hyp(e.x-x,e.z-z)<e.d.rng+1)s+=op.mi==='sabotage'&&e===T?0:2.5;if(s<bs){bs=s;b=[x,z]}}
-    if(!b){const c=nearPass(0,cellOf(op.tx+Math.cos(a0)*r,op.tz+Math.sin(a0)*r),8);b=c<0?[u.x,u.z]:[cx(c),cz(c)]}got.push(b);u.cp=b;orderMove([u],b[0],b[1],false)}
+    if(!b){const c=nearPass(0,cellOf(op.tx+DM.cos(a0)*r,op.tz+DM.sin(a0)*r),8);b=c<0?[u.x,u.z]:[cx(c),cz(c)]}got.push(b);u.cp=b;orderMove([u],b[0],b[1],false)}
   op.eta=Math.max(...op.us.map(u=>hyp(u.x-u.cp[0],u.z-u.cp[1])/u.sp))*1.7+8;phase(op,'move')}
 const canDo=(op,u)=>{const m=op.mi,T=op.T;return m==='snipe'?u.k==='snipe':m==='infil'?u.k==='spy':m==='seize'?u.k==='eng':m==='sabotage'?u.d.c4||(u.k==='gren'||u.k==='rock')&&canHit(u,T):m==='ambush'?canHit(u,T)&&(u.k!=='rifle'&&u.k!=='mgun'||T.d.haul||T.arm==='light'):canHit(u,T)};
 // quiet jobs keep everyone else silent until someone notices them
@@ -55,7 +55,7 @@ function closeOp(op){const lost=op.n0-op.used-op.us.length,w=op.won,L=lost>0?', 
 
 function opStep(op){const p=op.p,t=G.t-op.t,had=op.us.length;op.us=op.us.filter(u=>!u.dead&&u.cop===op&&!u.boarded);if(op.us.length<(op.mi==='infil'||op.mi==='seize'?1:2)||p.dead){if(op.us.length&&op.st!=='back'){exfil(op,'losses');return}if(!op.us.length){op.end=1;if(op.mi&&had)say(p,'We lost contact with a covert team',op.tx,op.tz,'warn');return}}
   const hot=noticed(op),[mx,mz]=teamMid(op.us);for(const e of op.us)if(op.st!=='act'||op.mi==='snipe'||op.mi==='infil')e.sneak=1;
-  if(op.st==='wait'){if(hot){if(t>4)endOp(op);return}if(t<1.5)return;const[a,d]=lookAt(op,mx,mz);op.W=[0,1.05,-1.05,3.14].map((k,i)=>[mx+Math.cos(a+k)*(i?Math.max(26,d*.8):d),mz+Math.sin(a+k)*(i?Math.max(26,d*.8):d)]);op.dr=launchDrone(op.us,...op.W[0]);op.k=0;op.wt=G.t;if(op.asked)sayOp(op,op.dr?'going covert, drone is up':'going covert without a drone',mx,mz);phase(op,'look');return}
+  if(op.st==='wait'){if(hot){if(t>4)endOp(op);return}if(t<1.5)return;const[a,d]=lookAt(op,mx,mz);op.W=[0,1.05,-1.05,3.14].map((k,i)=>[mx+DM.cos(a+k)*(i?Math.max(26,d*.8):d),mz+DM.sin(a+k)*(i?Math.max(26,d*.8):d)]);op.dr=launchDrone(op.us,...op.W[0]);op.k=0;op.wt=G.t;if(op.asked)sayOp(op,op.dr?'going covert, drone is up':'going covert without a drone',mx,mz);phase(op,'look');return}
   if(op.st==='look'){if(hot){op.us.forEach(u=>u.st='normal');endOp(op);return}const dn=alive(op.dr);if(dn&&(op.dr.o.t==='idle'&&G.t-op.wt>3||G.t-op.wt>9)){op.k++;op.wt=G.t;if(op.k<4)flyTo(op,...op.W[op.k])}
     planOp(op);if(dn&&op.k<4&&t<36&&!(op.k>0&&planOp(op)&&op.mi!=='recon'))return;if(!dn&&t<5)return;
     if(!planOp(op)){if(!dn||op.k>=4||t>36){op.mi=null;op.cool=160;if(op.asked)sayOp(op,'nothing in reach, standing by',mx,mz);endOp(op)}return}

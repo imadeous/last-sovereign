@@ -1,3 +1,16 @@
+// Trigonometry worked out from plain arithmetic, so every phone and browser gets exactly the same digits.
+// Online matches depend on this: each device runs the whole battle by itself.
+const DM=(()=>{const red=x=>{const n=Math.round(x*.6366197723675814);return[n,(x-n*1.5707963267341256)-n*6.077100506506192e-11]};
+  const ks=x=>{const z=x*x;return x+z*x*(-1.66666666666666324348e-1+z*(8.33333333332248946124e-3+z*(-1.98412698298579493134e-4+z*(2.75573137070700676789e-6+z*(-2.50507602534068634195e-8+z*1.58969099521155010221e-10)))))};
+  const kc=x=>{const z=x*x;return 1-(z*.5-z*z*(4.16666666666666019037e-2+z*(-1.38888888888741095749e-3+z*(2.48015872894767294178e-5+z*(-2.75573143513906633035e-7+z*(2.08757232129817482790e-9-z*1.13596475577881948265e-11))))))};
+  const sin=x=>{const[n,r]=red(x),q=n&3;return q===0?ks(r):q===1?kc(r):q===2?-ks(r):-kc(r)},cos=x=>{const[n,r]=red(x),q=n&3;return q===0?kc(r):q===1?-ks(r):q===2?-kc(r):ks(r)};
+  const T=[3.33333333333329318027e-1,-1.99999999998764832476e-1,1.42857142725034663711e-1,-1.11111104054623557880e-1,9.09088713343650656196e-2,-7.69187620504482999495e-2,6.66107313738753120669e-2,-5.83357013379057348645e-2,4.97687799461593236017e-2,-3.65315727442169155270e-2,1.62858201153657823623e-2];
+  const at=x=>{let b=0;if(x>2.4375){b=1.5707963267948966;x=-1/x}else if(x>1.1875){b=.982793723247329;x=(x-1.5)/(1+1.5*x)}else if(x>.6875){b=.7853981633974483;x=(x-1)/(x+1)}else if(x>.4375){b=.4636476090008061;x=(2*x-1)/(2+x)}const z=x*x;let s=0;for(let i=10;i>=0;i--)s=s*z+T[i];return b+(x-x*z*s)};
+  const atan2=(y,x)=>{if(x===0&&y===0)return 0;const a=Math.abs(y),b=Math.abs(x);let r=b===0?1.5707963267948966:at(a/b);if(x<0)r=3.141592653589793-r;return y<0?-r:r};
+  const log=x=>{let k=0;while(x>1.4142135623730951){x/=2;k++}while(x<.7071067811865476){x*=2;k--}const s=(x-1)/(x+1),z=s*s;let r=0;for(let i=21;i>0;i-=2)r=r*z+1/i;return 2*s*r+k*.6931471805599453};
+  const exp=x=>{const k=Math.round(x/.6931471805599453),r=x-k*.6931471805599453;let s=1;for(let i=16;i>0;i--)s=1+s*r/i;let p=1;for(let i=Math.abs(k);i>0;i--)p*=2;return k<0?s/p:s*p};
+  const pow=(x,y)=>x<=0?(y===0?1:0):exp(y*log(x));
+  return{sin,cos,atan2,pow}})();
 // LAST SOVEREIGN - all tunable game data lives here.
 const RES = {
   oil: {n:'Oil',     pool:'E', val:1, col:'#2b2b30'},

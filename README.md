@@ -10,6 +10,12 @@ There is no build step. Serve the folder and open it in a browser that supports 
 
 Then go to http://localhost:8000. Three.js r159 loads from jsDelivr, so you need to be online.
 
+## Online matches
+
+One player hosts and shares the match ID; one to three others join, and the computer fills empty seats. Every device runs the full battle and only orders are sent (about 1 to 2 KB a second), so all players need the same version. `data.js` has its own sine, cosine and power functions, because browsers round theirs differently and the battles would drift apart. Rules must never use `Math.random`, the clock, or `G.vis` (the fog on screen); use `G.R()`, `G.t` and `visOf(p)`.
+
+Inside Claude the game uses the artifact's live room. Served from a website it connects players directly with [PeerJS](https://peerjs.com) and its public server.
+
 ## Files
 
 The scripts share one global scope and load in this order.
@@ -24,11 +30,14 @@ The scripts share one global scope and load in this order.
 | `map.js` | Random map generation |
 | `orders.js` | Formations, stances and standing orders |
 | `covert.js` | Covert teams: drone, target choice, missions |
+| `cmds.js` | Every player action as a small message |
+| `net.js` | Online matches: shared turns, drop-outs, sync checks |
 | `wang.js` | Wang tile terrain without visible repeats |
 | `geo.js` | Geometry pages, levels of detail, ground mesh |
 | `models.js` | Unit, building and scenery models |
 | `view.js` | Rendering, water, smoke and explosions |
 | `scars.js` | Craters and flying debris |
+| `lobby.js` | Host and join by match ID |
 | `ui.js` | Controls, HUD, menus and the main loop |
 
 ## License
