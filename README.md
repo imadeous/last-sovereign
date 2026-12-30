@@ -14,7 +14,7 @@ Then go to http://localhost:8000. Three.js r159 loads from jsDelivr, so you need
 
 One player hosts and shares the match ID; one to three others join, and the computer fills empty seats. Every device runs the full battle and only orders are sent (about 1 to 2 KB a second), so all players need the same version. `data.js` has its own sine, cosine and power functions, because browsers round theirs differently and the battles would drift apart. Rules must never use `Math.random`, the clock, or `G.vis` (the fog on screen); use `G.R()`, `G.t` and `visOf(p)`.
 
-Inside Claude the game uses the artifact's live room. Served from a website it connects players directly with [PeerJS](https://peerjs.com) and its public server.
+Inside Claude the game uses the artifact's live room. Served from a website (over https) it passes orders through free public MQTT relays, encrypted with a key made from the match ID. The list is `RELAYS` in `lobby.js`; put your own MQTT 5 server there if you want one you control.
 
 ## Files
 

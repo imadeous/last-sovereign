@@ -10,23 +10,53 @@ async function roomLine(code){const room=await soon(window.claude.use('room'),15
   r.onPeers(c=>{read(c.peers);if(fn)fn()},()=>{up=false});r.onConnection(v=>{up=v},()=>{up=false});
   for(let i=0;i<50&&!me;i++){read(r.peers());if(!me)await new Promise(f=>setTimeout(f,100))}
   return{me:()=>me,set:d=>{r.presence(d).catch(()=>{})},peers:()=>L,on:f=>{fn=f},ok:()=>up,leave:()=>{fn=null;r.leave().catch(()=>{})}}}
-// on the open web: straight between the players, with the host in the middle
-const script=u=>new Promise((y,n)=>{const s=document.createElement('script');s.src=u;s.onload=y;s.onerror=()=>n(new Error('lib'));document.head.append(s)});
-async function webLine(code,host){if(!window.Peer)await soon(script('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'),15000,'lib');const id='lastsovereign-'+code.toLowerCase(),pe=host?new Peer(id):new Peer(),M=new Map(),C=new Map();let my={},fn=null,up=true;const hit=()=>{if(fn)fn()};
-  await soon(new Promise((y,n)=>{pe.on('open',y);pe.on('error',e=>n(new Error(e.type==='unavailable-id'?'taken':'slow')))}),15000,'slow');const send=(c,m)=>{if(c.open)try{c.send(m)}catch{}},all=(m,not)=>{for(const[k,c]of C)if(k!==not)send(c,m)};
-  if(host){pe.on('connection',c=>{c.on('open',()=>{C.set(c.peer,c);if(!M.has(c.peer))M.set(c.peer,{});send(c,{t:'p',id:pe.id,d:my});for(const[k,d]of M)if(k!==c.peer)send(c,{t:'p',id:k,d});hit()});c.on('data',m=>{if(m&&m.t==='p'){C.set(c.peer,c);M.set(c.peer,m.d||{});all({t:'p',id:c.peer,d:m.d},c.peer);hit()}});const bye=()=>{if(C.get(c.peer)===c){C.delete(c.peer);M.delete(c.peer);all({t:'x',id:c.peer});hit()}};c.on('close',bye);c.on('error',bye)})}
-  else{const c=pe.connect(id,{reliable:true,serialization:'json'});await soon(new Promise((y,n)=>{c.on('open',y);pe.on('error',e=>n(new Error(e.type==='peer-unavailable'?'none':'slow')))}),15000,'none');C.set('host',c);c.on('data',m=>{if(!m)return;if(m.t==='p')M.set(m.id,m.d||{});else if(m.t==='x')M.delete(m.id);hit()});c.on('close',()=>{up=false;M.clear();hit()})}
-  pe.on('disconnected',()=>{try{pe.reconnect()}catch{}});
-  return{me:()=>pe.id,set:d=>{my={...my,...d};for(const k in my)if(my[k]===null)delete my[k];all({t:'p',id:pe.id,d:my})},peers:()=>[...M].map(([id,data])=>({id,data})),on:f=>{fn=f},ok:()=>up,leave:()=>{fn=null;pe.destroy()}}}
+// on the open web: every player dials out to public relay servers (MQTT 5 over secure WebSocket), so mobile networks that refuse
+// direct links between phones still work. All relays are used side by side: a match needs only one that everybody can reach.
+// What passes through is encrypted with a key made from the match ID.
+const RELAYS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+const utf8=new TextEncoder(),mqStr=s=>{const b=utf8.encode(s);return[b.length>>8,b.length&255,...b]};
+function mqPack(type,head,body){const n=head.length+(body?body.length:0),l=[];let v=n;do{let d=v%128;v=Math.floor(v/128);if(v)d|=128;l.push(d)}while(v);const o=new Uint8Array(1+l.length+n);o[0]=type;o.set(l,1);o.set(head,1+l.length);if(body)o.set(body,1+l.length+head.length);return o}
+// a length of one to four bytes: [value, next position], null when more bytes must come first
+function mqLen(b,i){let v=0,m=1;for(let k=0;k<4;k++){if(i>=b.length)return null;const d=b[i++];v+=(d&127)*m;if(!(d&128))return[v,i];m*=128}throw new Error('bad')}
+// one relay, redialled for as long as the match lasts. hear(bytes) gets each message, state() is called when it comes or goes
+function relay(url,topic,id,hear,state){const R={up:false,tried:false,send:null,end:null};let ws,tm,ping,wait=1000,buf=new Uint8Array(0),got=0,shut=false;
+  const drop=()=>{clearTimeout(tm);clearInterval(ping);const w=ws;ws=null;R.up=false;R.tried=true;if(w){w.onopen=w.onmessage=w.onclose=w.onerror=null;try{w.close()}catch{}}if(!shut){tm=setTimeout(dial,wait);wait=Math.min(wait*2,10000);state()}};
+  const packet=(t,b)=>{const k=t>>4;if(k===2){if(b[1]>=128)return drop();ws.send(mqPack(0x82,[0,1,0,...mqStr(topic+'/+'),4]))}
+    else if(k===9){if(b[b.length-1]>=128)return drop();R.up=R.tried=true;wait=1000;clearTimeout(tm);state()}
+    else if(k===3){let i=2+(b[0]<<8|b[1]);if(t&6)i+=2;const p=mqLen(b,i);if(p)hear(b.slice(p[1]+p[0]))}else if(k===14)drop()};
+  function dial(){buf=new Uint8Array(0);got=performance.now();try{ws=new WebSocket(url,'mqtt')}catch{ws=null;return drop()}ws.binaryType='arraybuffer';tm=setTimeout(drop,10000);
+    ws.onopen=()=>{ws.send(mqPack(0x10,[...mqStr('MQTT'),5,2,0,60,0,...mqStr('ls'+id)]));ping=setInterval(()=>{if(performance.now()-got>50000)return drop();if(ws&&ws.readyState===1)ws.send(new Uint8Array([0xc0,0]))},20000)};
+    ws.onclose=ws.onerror=drop;
+    ws.onmessage=e=>{if(!(e.data instanceof ArrayBuffer))return;got=performance.now();const m=new Uint8Array(e.data),j=new Uint8Array(buf.length+m.length);j.set(buf);j.set(m,buf.length);buf=j;
+      try{while(ws&&buf.length>1){const l=mqLen(buf,1);if(!l||buf.length<l[1]+l[0])break;const t=buf[0],b=buf.slice(l[1],l[1]+l[0]);buf=buf.slice(l[1]+l[0]);packet(t,b)}}catch{drop()}}}
+  R.send=bytes=>{if(R.up&&ws&&ws.readyState===1&&ws.bufferedAmount<200000)ws.send(mqPack(0x30,[...mqStr(topic+'/'+id),0],bytes))};
+  R.end=()=>{shut=true;if(ws&&ws.readyState===1)try{ws.send(new Uint8Array([0xe0,0]))}catch{}drop()};dial();return R}
+async function webLine(code){const C=window.crypto&&crypto.subtle;if(!C)throw new Error('sec');const hash=async s=>new Uint8Array(await C.digest('SHA-256',utf8.encode(s))),hex=b=>[...b].map(v=>v.toString(16).padStart(2,'0')).join('');
+  const topic='lastsovereign/'+hex((await hash('ls-room-'+code)).slice(0,10)),key=await C.importKey('raw',await hash('ls-key-'+code),'AES-GCM',false,['encrypt','decrypt']),id=hex(crypto.getRandomValues(new Uint8Array(8)));
+  const M=new Map(),left=new Set(),rs=[];let my={},fn=null,q=0,last=0,tm=null,wake=null,closed=false;const hit=()=>{if(fn)fn()};
+  const seal=async o=>{const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await C.encrypt({name:'AES-GCM',iv},key,utf8.encode(JSON.stringify(o)))),r=new Uint8Array(12+c.length);r.set(iv);r.set(c,12);return r};
+  const bye=await seal({id,x:1}); // ready beforehand: a closing page has no time to encrypt
+  const hear=async(i,b)=>{let m;try{m=JSON.parse(new TextDecoder().decode(await C.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12))))}catch{return}
+    if(closed||!m||typeof m.id!=='string'||m.id===id||left.has(m.id))return;if(m.x){left.add(m.id);M.delete(m.id);return hit()}
+    let p=M.get(m.id);const isNew=!p;if(isNew){if(M.size>=12)return;M.set(m.id,p={q:-1,data:{},via:[],seen:0})}p.via[i]=p.seen=performance.now();if(!(m.q>p.q))return;p.q=m.q;p.data=m.d&&typeof m.d==='object'?m.d:{};if(isNew)push(true);hit()};
+  // one relay is enough while everybody is heard on it; otherwise, and every two seconds, use them all
+  const out=async all=>{if(closed)return;last=performance.now();const m=await seal({id,q:++q,d:my}),P=[...M.values()],n=performance.now();if(closed)return;const one=!all&&P.length&&P.every(p=>n-p.seen<1500)?rs.find((r,i)=>r.up&&P.every(p=>n-(p.via[i]||-1e9)<6000)):null;for(const r of one?[one]:rs)r.send(m)};
+  const push=all=>{if(all)return void out(true);if(tm)return;tm=setTimeout(()=>{tm=null;out(false)},Math.max(0,90-(performance.now()-last)))};
+  const beat=setInterval(()=>{const n=performance.now();for(const[k,p]of M)if(n-p.seen>40000){M.delete(k);hit()}out(true)},2000);
+  const gone=e=>{if(!e.persisted)for(const r of rs)r.send(bye)};addEventListener('pagehide',gone);
+  const leave=()=>{if(closed)return;closed=true;fn=null;clearInterval(beat);clearTimeout(tm);removeEventListener('pagehide',gone);for(const r of rs){r.send(bye);r.end()}};
+  RELAYS.forEach((u,i)=>rs.push(relay(u,topic,id,b=>hear(i,b),()=>{if(closed)return;if(rs.some(r=>r.up))push(true);if(wake)wake()})));
+  try{await soon(new Promise((y,n)=>{wake=()=>{if(rs.some(r=>r.up))y();else if(rs.length===RELAYS.length&&rs.every(r=>r.tried))n(new Error(navigator.onLine===false?'net':'slow'))}}),12000,navigator.onLine===false?'net':'slow')}catch(e){leave();throw e}wake=null;
+  return{me:()=>id,set:d=>{my={...my,...d};for(const k in my)if(my[k]===null)delete my[k];push()},peers:()=>[...M].map(([id,p])=>({id,data:p.data})),on:f=>{fn=f},ok:()=>rs.some(r=>r.up),leave}}
 
 /* ---------- the lobby itself ---------- */
 const myName=()=>String($('nick').value||'').trim().slice(0,16)||'Commander';
 const say_=t=>{$('omsg').textContent=t||''};
-const WHY={off:'Online play is not available here. Everyone must be signed in to Claude, and invited to this game by its owner.',slow:'Could not connect. Check your internet and try again.',none:'No open match has that ID. Check it with the host.',lib:'The connection library did not load. Check your internet.',full:'That match is already full.',old:'You and the host have different versions of the game. Both should reload the page.',closed:'The host closed the match.'};
+const WHY={off:'Online play is not available here. Everyone must be signed in to Claude, and invited to this game by its owner.',slow:'None of the match servers answered. Your internet may be fine: a VPN, ad blocker, private DNS or the network itself can block them. Try again, or try another network.',net:'Your device says it is offline. Connect to the internet and try again.',sec:'Online play needs the secure address. Open this page with https:// and try again.',none:'No open match has that ID. Check it with the host.',full:'That match is already full.',old:'You and the host have different versions of the game. Both should reload the page.',closed:'The host closed the match.'};
 function showLobby(on){$('setup').hidden=on;$('online').hidden=!on;document.querySelector('#menu p').hidden=on;if(on){$('nick').value=store.get('nick','');lobbyDraw()}}
-async function openLine(host,code){LB.busy=true;lobbyDraw();say_(host?'Opening a match':'Looking for the match');try{store.set('nick',myName());const tr=LB.tr=inClaude()?await roomLine(code):/^http/.test(location.protocol)?await webLine(code,host):await Promise.reject(new Error('off'));
+async function openLine(host,code){LB.busy=true;lobbyDraw();say_(host?'Opening a match':'Looking for the match');try{store.set('nick',myName());const tr=LB.tr=inClaude()?await roomLine(code):/^http/.test(location.protocol)?await webLine(code):await Promise.reject(new Error('off'));
     Object.assign(LB,{host,code,order:[],go:null,busy:false,since:performance.now(),al:opt.al});tr.on(lobbyHear);if(host)hostSay();else tr.set({g:{name:myName(),al:LB.al,h:ruleHash()}});say_('');lobbyHear();clearInterval(LB.tm);LB.tm=setInterval(lobbyHear,500);return true}
-  catch(e){LB.tr=null;LB.busy=false;if(e.message==='taken')return openLine(host,newCode());say_(WHY[e.message]||WHY.slow);lobbyDraw();return false}}
+  catch(e){LB.tr=null;LB.busy=false;say_(WHY[e.message]||WHY.slow);lobbyDraw();return false}}
 function closeLine(why){clearInterval(LB.tm);const t=LB.tr;LB.tr=null;LB.busy=false;if(t)t.leave();say_(WHY[why]||'');lobbyDraw()}
 // the host keeps the list of seats; everybody else only asks
 function seatList(){const L=[{p:LB.tr.me(),name:myName(),al:LB.al}],used=new Set([LB.al]);LB.order=LB.order.filter(id=>LB.peers.some(p=>p.id===id&&p.data.g));for(const p of LB.peers)if(p.data.g&&!LB.order.includes(p.id))LB.order.push(p.id);
@@ -36,7 +66,7 @@ const hostOf=()=>LB.peers.find(p=>p.data&&p.data.m);
 function lobbyHear(){const tr=LB.tr;if(!tr)return;LB.peers=tr.peers();
   if(NET.on){for(const p of LB.peers)if(p.data.ls)netHear(p.id,p.data.ls);for(const s of NET.seats)if(s.i!==NET.seat&&!LB.peers.some(p=>p.id===s.peer))netGone(s.peer);if(LB.host&&LB.go&&NET.done>8&&!others().some(s=>s.n<4)){LB.go=null;tr.set({go:null,m:{busy:1}})}return}
   if(LB.host){hostSay();return lobbyDraw()}
-  const h=hostOf();if(!h){if(LB.seats)return closeLine('closed');if(performance.now()-LB.since>7000)return closeLine('none');return}
+  const h=hostOf();if(!h){if(LB.seats)return closeLine('closed');if(performance.now()-LB.since>12000)return closeLine('none');return}
   const m=h.data.m;if(m.busy)return closeLine('full');if(m.h!==ruleHash())return closeLine('old');LB.seats=Array.isArray(m.seats)?m.seats.slice(0,4):[];LB.riv=clamp(m.riv|0,1,3);if(h.data.go)return launch(h.data.go);
   if(!LB.seats.some(s=>s.p===tr.me()))tr.set({g:{name:myName(),al:LB.al,h:ruleHash()}}); // not on the list yet: ask again
   if(!LB.seats.some(s=>s.p===tr.me())&&LB.seats.length>LB.riv&&performance.now()-LB.since>2500)return closeLine('full');lobbyDraw()}
