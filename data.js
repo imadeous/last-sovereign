@@ -55,6 +55,7 @@ const UNITS = {
   rifle: {n:'Rifleman',         cat:'inf',m:12, e:2, t:3,  hp:60, sp:4.6,r:.42,rng:11,dmg:7,  cd:.55,w:'mg',    hit:'ga',vis:8, d:'Cheap line infantry. Best in numbers.'},
   mgun:  {n:'Machine gunner',   cat:'inf',m:22, e:3, t:5,  hp:85, sp:4,  r:.45,rng:12,dmg:7,  cd:.22,w:'mg',    hit:'ga',vis:8, d:'Tears through infantry.'},
   gren:  {n:'Grenadier',        cat:'inf',m:24, e:4, t:5,  hp:70, sp:4.4,r:.42,rng:12,dmg:26, cd:1.8,w:'he',    hit:'g', vis:8, spl:2.4,d:'Splash damage against crowds and buildings.'},
+  mortar:{n:'Mortar gunner',    cat:'inf',m:50, e:8, t:9,  hp:60, sp:3.7,r:.42,rng:20,min:7,dmg:28,cd:3.6,w:'he', hit:'g', vis:8, spl:2.8,arc:1,req:'factory',d:'Lobs bombs over walls and out of reach of sentry guns. Has to stop and set up. Helpless up close.'},
   rock:  {n:'Rocketeer',        cat:'inf',m:30, e:6, t:6,  hp:65, sp:4,  r:.44,rng:15,dmg:42, cd:2.4,w:'rocket',hit:'ga',vis:9, d:'Kills tanks and aircraft. Weak to infantry.'},
   snipe: {n:'Sniper',           cat:'inf',m:45, e:6, t:9,  hp:50, sp:4,  r:.42,rng:23,dmg:32, cd:2.6,w:'snipe', hit:'g', vis:13,req:'data',d:'One shot, one soldier, from far away.'},
   medic: {n:'Combat medic',     cat:'inf',m:28, e:5, t:7,  hp:70, sp:4.8,r:.42,vis:8, heal:'inf',d:'Goes to injured infantry nearby by itself and heals them, then returns to its post.'},
@@ -67,43 +68,45 @@ const UNITS = {
   sailor:{n:'Sailor',           cat:'inf',m:28, e:4, t:6,  hp:75, sp:4.6,r:.42,rng:10,dmg:7,cd:.5,w:'mg',hit:'ga',vis:9,mv:2,heal:'ship',req:'dockyard',d:'Crews your ships. Swims, repairs nearby ships and can hold offshore farms.'},
   crew:  {n:'Boat crew',        cat:'inf',m:26, e:4, t:6,  hp:80, sp:5.6,r:.42,vis:9,mv:2,heal:'inf',req:'dockyard',d:'Crews patrol and rescue boats. Fast swimmer who heals infantry on land and water.'},
 
-  ltruck:{n:'Light truck',      cat:'veh',m:45, e:8, t:7,  hp:170,sp:9,  r:.95,vis:6, arm:'light',haul:60, d:'Fast hauler. Carries 60.'},
-  htruck:{n:'Heavy truck',      cat:'veh',m:110,e:18,t:13, hp:380,sp:6.8,r:1.25,vis:6,arm:'light',haul:180,d:'Slow hauler. Carries 180.'},
-  humvee:{n:'Humvee',           cat:'veh',m:50, e:10,t:7,  hp:190,sp:11, r:.95,rng:12,dmg:8,  cd:.2, w:'mg',    hit:'ga',vis:12,arm:'light',tur:1,d:'Fast scout with a machine gun.'},
-  apc:   {n:'APC',              cat:'veh',m:80, e:16,t:10, hp:360,sp:8.6,r:1.15,rng:12,dmg:12,cd:.3, w:'mg',    hit:'ga',vis:9, arm:'light',tur:1,carry:8,d:'Carries 8 infantry under armor.'},
-  mgtank:{n:'Machine gun tank', cat:'veh',m:85, e:18,t:10, hp:340,sp:7.4,r:1.05,rng:13,dmg:10,cd:.12,w:'mg',    hit:'ga',vis:9, arm:'light',tur:1,d:'Twin heavy machine guns. Shreds infantry.'},
-  light: {n:'Light tank',       cat:'veh',m:90, e:20,t:10, hp:380,sp:8.6,r:1.1,rng:14,dmg:32, cd:1.5,w:'cannon',hit:'g', vis:9, arm:'light',tur:1,d:'Quick raider.'},
-  medium:{n:'Medium tank',      cat:'veh',m:150,e:32,t:15, hp:640,sp:6.6,r:1.25,rng:15,dmg:52,cd:1.8,w:'cannon',hit:'g', vis:9, arm:'heavy',tur:1,d:'The backbone of any army.'},
-  heavy: {n:'Heavy tank',       cat:'veh',m:290,e:65,t:26, hp:1300,sp:4.6,r:1.6,rng:16,dmg:64,cd:1.9,w:'cannon',hit:'g', vis:9, arm:'heavy',tur:1,twin:1,req:'data',d:'Two cannons fire together. Slow and very tough.'},
-  arty:  {n:'Mobile artillery', cat:'veh',m:180,e:40,t:18, hp:260,sp:5,  r:1.3,rng:34,min:9,dmg:85,cd:5,w:'he', hit:'g', vis:8, arm:'light',spl:4.2,arc:1,req:'data',d:'Outranges every defense. Helpless up close.'},
-  laa:   {n:'Light AA gun',     cat:'veh',m:80, e:16,t:9,  hp:230,sp:9,  r:1,  rng:18,dmg:11, cd:.2, w:'flak',  hit:'ga',vis:11,arm:'light',tur:1,d:'Fast air cover.'},
-  haa:   {n:'Heavy AA gun',     cat:'veh',m:150,e:30,t:14, hp:520,sp:6,  r:1.3,rng:21,dmg:20, cd:.16,w:'flak',  hit:'ga',vis:11,arm:'heavy',tur:1,d:'Four autocannons on tracks.'},
-  sam:   {n:'AA missile',       cat:'veh',m:170,e:36,t:16, hp:240,sp:6.4,r:1.25,rng:32,dmg:130,cd:3.2,w:'rocket',hit:'a',vis:14,arm:'light',tur:1,req:'data',d:'Long-range missiles. Air targets only.'},
+  ltruck:{n:'Light truck',      cat:'veh',m:45, e:8, t:7,  hp:170,sp:9,  r:.95,vis:6, arm:'light',haul:60,ac:10,tr:4,d:'Fast hauler. Carries 60.'},
+  htruck:{n:'Heavy truck',      cat:'veh',m:110,e:18,t:13, hp:380,sp:6.8,r:1.25,vis:6,arm:'light',haul:180,ac:6,tr:2.8,d:'Slow hauler. Carries 180.'},
+  humvee:{n:'Humvee',           cat:'veh',m:50, e:10,t:7,  hp:190,sp:11, r:.95,rng:12,dmg:8,  cd:.2, w:'mg',    hit:'ga',vis:12,arm:'light',tur:1,ac:14,tr:4.5,d:'Fast scout with a machine gun.'},
+  apc:   {n:'APC',              cat:'veh',m:80, e:16,t:10, hp:360,sp:8.6,r:1.15,rng:12,dmg:12,cd:.3, w:'mg',    hit:'ga',vis:9, arm:'light',tur:1,carry:8,ac:9,tr:3.4,d:'Carries 8 infantry under armor.'},
+  mgtank:{n:'Machine gun tank', cat:'veh',m:85, e:18,t:10, hp:340,sp:7.4,r:1.05,rng:13,dmg:10,cd:.12,w:'mg',    hit:'ga',vis:9, arm:'light',tur:1,ac:10,tr:3.4,d:'Twin heavy machine guns. Shreds infantry.'},
+  light: {n:'Light tank',       cat:'veh',m:90, e:20,t:10, hp:380,sp:8.6,r:1.1,rng:14,dmg:32, cd:1.5,w:'cannon',hit:'g', vis:9, arm:'light',tur:1,ac:12,tr:3.8,tt:3.2,d:'Quick raider. Hits from behind hurt heavier tanks 25% more, so drive round them.'},
+  medium:{n:'Medium tank',      cat:'veh',m:150,e:32,t:15, hp:640,sp:6.6,r:1.25,rng:15,dmg:52,cd:1.8,w:'cannon',hit:'g', vis:9, arm:'heavy',tur:1,ac:7,tr:2.8,tt:2.6,d:'The backbone of any army.'},
+  heavy: {n:'Heavy tank',       cat:'veh',m:290,e:65,t:26, hp:1300,sp:4.6,r:1.6,rng:16,dmg:64,cd:1.9,w:'cannon',hit:'g', vis:9, arm:'heavy',tur:1,twin:1,req:'data',ac:4.5,tr:2,tt:1.9,d:'Two cannons fire together. Slow and very tough, but weaker from behind.'},
+  arty:  {n:'Mobile artillery', cat:'veh',m:180,e:40,t:18, hp:260,sp:5,  r:1.3,rng:34,min:9,dmg:85,cd:4.7,w:'he', hit:'g', vis:8, arm:'light',spl:4.2,arc:1,req:'data',ac:5,tr:2,su:1.8,d:'Outranges every defense. Needs two seconds to set up after moving, and is helpless up close.'},
+  laa:   {n:'Light AA gun',     cat:'veh',m:80, e:16,t:9,  hp:230,sp:9,  r:1,  rng:18,dmg:11, cd:.2, w:'flak',  hit:'ga',vis:11,arm:'light',tur:1,ac:11,tr:4.2,d:'Fast air cover.'},
+  haa:   {n:'Heavy AA gun',     cat:'veh',m:150,e:30,t:14, hp:520,sp:6,  r:1.3,rng:21,dmg:20, cd:.16,w:'flak',  hit:'ga',vis:11,arm:'heavy',tur:1,ac:7,tr:2.8,d:'Four autocannons on tracks.'},
+  sam:   {n:'AA missile',       cat:'veh',m:170,e:36,t:16, hp:240,sp:6.4,r:1.25,rng:32,dmg:130,cd:3.2,w:'rocket',hit:'a',vis:14,arm:'light',tur:1,req:'data',ac:7,tr:3,d:'Long-range missiles. Air targets only.'},
 
   qdrone:{n:'Team drone', cat:'air',bld:'team',m:12,e:4,t:1,hp:22,sp:9,r:.4,vis:15,arm:'air',mv:3,alt:5,orbit:5,tiny:1,d:'Launched by an infantry team. Flies for 75 seconds and sees far.'},
   uav:   {n:'Surveillance UAV', cat:'air',bld:'hangar',m:45,e:14,t:8,hp:80,sp:13,r:1.1,vis:22,arm:'air',mv:3,alt:11,orbit:9,d:'Circles over a spot and sees very far. Unarmed.'},
   auav:  {n:'Attack UAV',       cat:'air',bld:'hangar',m:110,e:34,t:13,hp:120,sp:13,r:1.2,rng:18,dmg:42,cd:2.4,w:'rocket',hit:'g',vis:16,arm:'air',mv:3,alt:10,orbit:9,tur:1,req:'data',d:'Circles its target and drops guided missiles.'},
-  lheli: {n:'Light MG helicopter',cat:'air',bld:'hangar',m:95,e:30,t:11,hp:200,sp:14,r:1.2,rng:13,dmg:8,cd:.12,w:'mg',hit:'ga',vis:12,arm:'air',mv:3,alt:6.5,d:'Fast and cheap. Hunts infantry and other helicopters.'},
-  heli:  {n:'Attack helicopter',cat:'air',bld:'hangar',m:190,e:70,t:18,hp:330,sp:12,r:1.4,rng:16,dmg:38,cd:1,w:'rocket',hit:'ga',vis:12,arm:'air',mv:3,alt:7.5,d:'Hovers and hunts armor.'},
-  hheli: {n:'Heavy attack helicopter',cat:'air',bld:'hangar',m:310,e:110,t:26,hp:620,sp:10,r:1.6,rng:18,dmg:46,cd:.75,w:'rocket',hit:'ga',vis:12,arm:'air',mv:3,alt:7.5,req:'data',d:'Armored, with twice the missiles.'},
-  rescue:{n:'Rescue helicopter',cat:'air',bld:'hangar',m:90,e:30,t:11,hp:300,sp:13,r:1.4,vis:12,arm:'air',mv:3,alt:6.5,heal:'inf',carry:8,sar:1,d:'Goes for shipwrecked sailors and downed airmen by itself. Takes a free medic and two special operatives along if they are near. Carries 8.'},
-  theli: {n:'Transport helicopter',cat:'air',bld:'hangar',m:110,e:36,t:12,hp:380,sp:13,r:1.4,vis:10,arm:'air',mv:3,alt:6.5,carry:12,d:'Lands 12 infantry anywhere, or drops them by parachute.'},
-  cheli: {n:'Heavy transport helicopter',cat:'air',bld:'hangar',m:200,e:70,t:18,hp:650,sp:10,r:1.9,vis:10,arm:'air',mv:3,alt:7.5,carry:24,lift:1,req:'data',d:'Lifts vehicles: up to 4, or 24 infantry.'},
-  tplane:{n:'Transport plane',cat:'air',bld:'aero',m:240,e:90,t:20,hp:620,sp:15,r:2.6,vis:11,arm:'air',mv:3,alt:13,orbit:17,carry:20,d:'Drops 20 infantry by parachute anywhere. Troops board at an aerodrome.'},
-  inter: {n:'Interceptor',      cat:'air',bld:'aero',m:170,e:75,t:16,hp:210,sp:32,r:1.5,rng:24,dmg:95,cd:.6,w:'rocket',hit:'a',vis:14,arm:'air',mv:3,alt:13,plane:1,ammo:6,scr:1,d:'Fastest jet. Scrambles by itself against enemy aircraft.'},
-  fight: {n:'Fighter jet',      cat:'air',bld:'aero',m:220,e:90,t:20,hp:260,sp:27,r:1.5,rng:19,dmg:75,cd:.7,w:'rocket',hit:'ga',vis:13,arm:'air',mv:3,alt:12,plane:1,ammo:4,scr:1,d:'Good against air and ground.'},
+  lheli: {n:'Light MG helicopter',cat:'air',bld:'hangar',m:95,e:30,t:11,hp:200,sp:14,r:1.2,rng:13,dmg:8,cd:.12,w:'mg',hit:'ga',vis:12,arm:'air',mv:3,flr:1,alt:6.5,d:'Fast and cheap. Hunts infantry and other helicopters.'},
+  heli:  {n:'Attack helicopter',cat:'air',bld:'hangar',m:190,e:70,t:18,hp:330,sp:12,r:1.4,rng:16,dmg:38,cd:1,w:'rocket',hit:'ga',vis:12,arm:'air',mv:3,flr:2,alt:7.5,d:'Hovers and hunts armor.'},
+  hheli: {n:'Heavy attack helicopter',cat:'air',bld:'hangar',m:310,e:110,t:26,hp:620,sp:10,r:1.6,rng:18,dmg:46,cd:.75,w:'rocket',hit:'ga',vis:12,arm:'air',mv:3,flr:3,alt:7.5,req:'data',d:'Armored, with twice the missiles.'},
+  rescue:{n:'Rescue helicopter',cat:'air',bld:'hangar',m:90,e:30,t:11,hp:300,sp:13,r:1.4,vis:12,arm:'air',mv:3,flr:3,alt:6.5,heal:'inf',carry:8,sar:1,d:'Goes for shipwrecked sailors and downed airmen by itself. Takes a free medic and two special operatives along if they are near. Carries 8.'},
+  theli: {n:'Transport helicopter',cat:'air',bld:'hangar',m:110,e:36,t:12,hp:380,sp:13,r:1.4,vis:10,arm:'air',mv:3,flr:2,alt:6.5,carry:12,d:'Lands 12 infantry anywhere, or drops them by parachute.'},
+  cheli: {n:'Heavy transport helicopter',cat:'air',bld:'hangar',m:200,e:70,t:18,hp:650,sp:10,r:1.9,vis:10,arm:'air',mv:3,flr:3,alt:7.5,carry:24,lift:1,req:'data',d:'Lifts vehicles: up to 4, or 24 infantry.'},
+  tplane:{n:'Transport plane',cat:'air',bld:'aero',m:240,e:90,t:20,hp:620,sp:15,r:2.6,vis:11,arm:'air',mv:3,flr:3,alt:13,orbit:17,carry:20,d:'Drops 20 infantry by parachute anywhere. Troops board at an aerodrome.'},
+  inter: {n:'Interceptor',      cat:'air',bld:'aero',m:170,e:75,t:16,hp:210,sp:32,r:1.5,rng:24,dmg:95,cd:.6,w:'rocket',hit:'a',vis:14,arm:'air',mv:3,alt:13,plane:1,ammo:6,scr:1,d:'Fastest jet. Scrambles by itself against enemy aircraft. Send it somewhere and it guards that sky for a while. Flares do not fool its missiles.'},
+  fight: {n:'Fighter jet',      cat:'air',bld:'aero',m:220,e:90,t:20,hp:260,sp:27,r:1.5,rng:19,dmg:75,cd:.7,w:'rocket',hit:'ga',vis:13,arm:'air',mv:3,alt:12,plane:1,ammo:4,scr:1,d:'Good against air and ground. Guards the place you send it to.'},
   hfight:{n:'Heavy fighter jet',cat:'air',bld:'aero',m:310,e:125,t:26,hp:420,sp:25,r:1.7,rng:20,dmg:92,cd:.55,w:'rocket',hit:'ga',vis:13,arm:'air',mv:3,alt:12,plane:1,ammo:8,req:'data',d:'Carries eight missiles into the fight.'},
-  gunship:{n:'Gunship',         cat:'air',bld:'aero',m:420,e:160,t:34,hp:900,sp:12,r:2.6,rng:22,dmg:58,cd:.62,w:'he',hit:'g',vis:15,arm:'air',mv:3,alt:13,orbit:15,tur:1,spl:3,req:'data',d:'Circles a target and pounds it from the side. Needs escort.'},
-  bomber:{n:'Bomber',           cat:'air',bld:'aero',m:320,e:130,t:28,hp:420,sp:19,r:2,rng:4,dmg:210,cd:.22,w:'he',hit:'g',vis:11,arm:'air',mv:3,alt:13,plane:1,ammo:5,spl:4.5,d:'Levels buildings, towns and bridges.'},
-  sbomb: {n:'Stealth bomber',   cat:'air',bld:'aero',m:520,e:210,t:42,hp:420,sp:19,r:2.6,rng:4,dmg:270,cd:.2,w:'he',hit:'g',vis:12,arm:'air',mv:3,alt:15,plane:1,ammo:8,spl:5,stealth:1,req:'data',d:'Almost invisible until its bombs fall.'},
+  gunship:{n:'Gunship',         cat:'air',bld:'aero',m:420,e:160,t:34,hp:900,sp:12,r:2.6,rng:22,dmg:58,cd:.62,w:'he',hit:'g',vis:15,arm:'air',mv:3,flr:3,alt:13,orbit:15,tur:1,spl:3,req:'data',d:'Circles a target and pounds it from the side. Needs escort.'},
+  bomber:{n:'Bomber',           cat:'air',bld:'aero',m:320,e:130,t:28,hp:420,sp:19,r:2,rng:14,dmg:190,cd:.12,w:'he',hit:'g',vis:11,arm:'air',mv:3,alt:13,plane:1,ammo:5,spl:4.5,d:'Drops a line of bombs in one pass. Levels buildings, towns and bridges.'},
+  sbomb: {n:'Stealth bomber',   cat:'air',bld:'aero',m:520,e:210,t:42,hp:420,sp:19,r:2.6,rng:14,dmg:245,cd:.06,w:'he',hit:'g',vis:12,arm:'air',mv:3,alt:15,plane:1,ammo:8,spl:5,stealth:1,req:'data',d:'Almost invisible until its bombs fall.'},
 
-  patrol:{n:'Patrol boat',      cat:'nav',m:70, e:18,t:9,  hp:260, sp:10,r:1.2,rng:14,dmg:11,cd:.2,w:'mg',   hit:'ga',vis:12,arm:'ship',mv:1,tur:1,d:'Fast RHIB for raids and scouting.'},
+  patrol:{n:'Patrol boat',      cat:'nav',m:70, e:18,t:9,  hp:260, sp:10,r:1.2,rng:14,dmg:11,cd:.2,w:'mg',   hit:'ga',vis:12,arm:'ship',mv:1,tur:1,gx:[.62,.9],d:'Fast RHIB for raids and scouting.'},
   rboat: {n:'Rescue boat',      cat:'nav',m:60, e:14,t:8,  hp:300, sp:11,r:1.3,vis:13,arm:'ship',mv:1,heal:'inf',carry:10,sar:1,d:'Unarmed. Pulls people out of the water by itself and fetches airmen near the shore, with a medic and special operatives if they are near.'},
-  cutter:{n:'Cutter',           cat:'nav',m:180,e:40,t:17, hp:750, sp:7.4,r:2,rng:18,dmg:24,cd:.3,w:'flak',  hit:'ga',vis:14,arm:'ship',mv:1,tur:1,d:'Escort ship. Strong against aircraft.'},
-  destro:{n:'Stealth destroyer',cat:'nav',m:380,e:95,t:32, hp:1500,sp:5.4,r:2.7,rng:38,dmg:115,cd:3.4,w:'he',hit:'g',vis:15,arm:'ship',mv:1,tur:1,spl:3.5,arc:1,req:'data',d:'Shells targets far inland.'},
+  lcraft:{n:'Landing craft',    cat:'nav',m:110,e:24,t:12, hp:700, sp:7.4,r:2,vis:9,arm:'ship',mv:1,carry:18,lift:1,d:'Carries 3 vehicles or 18 infantry across the sea. Select troops and tap it to load, then tap any shore to land them. Unarmed, so send an escort.'},
+  cutter:{n:'Cutter',           cat:'nav',m:180,e:40,t:17, hp:750, sp:7.4,r:2.2,rng:18,dmg:24,cd:.3,w:'flak',  hit:'ga',vis:14,arm:'ship',mv:1,tur:1,gx:[1.95,1.4],d:'Escort ship. Strong against aircraft.'},
+  destro:{n:'Stealth destroyer',cat:'nav',m:380,e:95,t:32, hp:1500,sp:5.4,r:3,rng:38,dmg:115,cd:3.4,w:'he',hit:'g',vis:15,arm:'ship',mv:1,tur:1,gx:[3.55,2.4],spl:3.5,arc:1,req:'data',d:'Shells targets far inland. Cannot shoot at aircraft, so keep a cutter beside it.'},
 };
 // who has to be aboard before it can leave: boats a boat crew, ships sailors, manned aircraft pilots. Drones fly themselves
-const CREW={patrol:['crew',1],rboat:['crew',1],cutter:['sailor',2],destro:['sailor',4],lheli:['pilot',1],heli:['pilot',1],hheli:['pilot',2],rescue:['pilot',1],theli:['pilot',1],cheli:['pilot',2],tplane:['pilot',2],inter:['pilot',1],fight:['pilot',1],hfight:['pilot',1],gunship:['pilot',2],bomber:['pilot',2],sbomb:['pilot',2]};
+const CREW={patrol:['crew',1],rboat:['crew',1],lcraft:['sailor',1],cutter:['sailor',2],destro:['sailor',4],lheli:['pilot',1],heli:['pilot',1],hheli:['pilot',2],rescue:['pilot',1],theli:['pilot',1],cheli:['pilot',2],tplane:['pilot',2],inter:['pilot',1],fight:['pilot',1],hfight:['pilot',1],gunship:['pilot',2],bomber:['pilot',2],sbomb:['pilot',2]};
+for(const k in UNITS)if(UNITS[k].flr)UNITS[k].d+=` Flares fool ${UNITS[k].flr===1?'one missile':UNITS[k].flr+' missiles'}, then reload.`;
 const crewWord=(k,n)=>k==='crew'?(n>1?n+' boat crews':'a boat crew'):(n>1?n:'a')+' '+k+(n>1?'s':'');
 for (const k in CREW) { UNITS[k].crew=CREW[k]; UNITS[k].d+=' Needs '+crewWord(...CREW[k])+'.'; }
 for (const k in UNITS) { const u=UNITS[k]; u.k=k; u.e=Math.round(u.e*1.7); u.sp=+(u.sp*(u.mv===3?1.25:1.2)).toFixed(2); u.arm=u.arm||'inf'; u.mv=u.mv||0; u.bld=u.bld||{inf:'barracks',veh:'factory',nav:'dockyard'}[u.cat]; }
@@ -124,7 +127,7 @@ const BLDS = {
   hospital:{n:'Hospital',        tab:'bld',w:3,h:3,m:150,e:40,t:14,hp:900, vis:8,use:0.45, req:'barracks',d:'Heals infantry nearby.'},
   hangar:  {n:'Hangar',          tab:'bld',w:3,h:3,m:230,e:70,t:18,hp:1000,vis:9,use:0.6, req:'factory',makes:1,d:'Builds helicopters and drones.'},
   aero:    {n:'Aerodrome',       tab:'bld',w:6,h:4,m:340,e:120,t:24,hp:1300,vis:12,use:0.9,req:'data',makes:1,pads:6,d:'Builds and rearms jets. Holds six.'},
-  dockyard:{n:'Dockyard',        tab:'bld',w:4,h:4,m:240,e:50,t:18,hp:1400,vis:10,use:0.6,req:'factory',makes:1,sea:1,d:'Builds ships. Place it on the shoreline.'},
+  dockyard:{n:'Dockyard',        tab:'bld',w:4,h:4,m:240,e:50,t:18,hp:1400,vis:10,use:0.6,req:'factory',makes:1,sea:1,d:'Builds ships and repairs those lying beside it. Place it on the shoreline.'},
 // barriers: drawn as lines, paid by the tile. soft = can be crossed
   trench:  {n:'Trench',          tab:'def',w:1,h:1,m:4, e:0,t:1,hp:500, vis:1,use:0,wall:1,bar:1,soft:1,d:'Infantry inside take half damage. Slows vehicles to a crawl.'},
   sandbag: {n:'Sandbags',        tab:'def',w:1,h:1,m:5, e:0,t:1,hp:380, vis:1,use:0,wall:1,bar:1,cov:.5,d:'Chest-high cover. Infantry behind it take half damage.'},
@@ -180,5 +183,5 @@ const TECHD=['+15% damage and a little range per level','+18% health per level',
 const techCost=(c,l)=>({m:Math.round(TECH[c].m*(1+l*1.1)),e:Math.round(TECH[c].e*(1+l*1.1)),t:26+l*20});
 
 // Same fields in the same order for every unit and building: big battles run about twice as fast this way.
-{const F='k n cat bld tab m e t hp sp r rng min dmg cd w wh h hit vis req d arm mv alt tur twin arc spl heal stealth c4 haul carry lift orbit scr plane ammo use cap civ takes makes pads sea wall gun gen bar soft cov gate tiny crew sar'.split(' ');
+{const F='k n cat bld tab m e t hp sp r rng min dmg cd w wh h hit vis req d arm mv alt tur twin arc spl heal stealth c4 haul carry lift orbit scr plane ammo use cap civ takes makes pads sea wall gun gen bar soft cov gate tiny crew sar ac tr tt su flr gx'.split(' ');
  for(const S of[UNITS,BLDS])for(const k in S){const o={};for(const f of F)o[f]=S[k][f];S[k]=o}}

@@ -7,7 +7,8 @@ const findId=i=>typeof i!=='number'?null:G.units.find(u=>u.id===i&&!u.dead)||G.b
 function needOf(p,k){const d=defOf(k);if(BLDS[k]&&!has(p,'hq'))return'Headquarters';if(UNITS[k]&&!has(p,d.bld))return BLDS[d.bld].n;if(d.req&&!has(p,d.req))return BLDS[d.req].n;return''}
 const inMap=v=>typeof v==='number'&&v>-1&&v<WORLD+1,myB=(p,i)=>{const b=findId(i);return b&&b.isB&&b.p===p&&!b.d.civ?b:null};
 const CMD={
-  mv(p,us,x,z,a){if(inMap(x)&&inMap(z))orderMove(us,x,z,!!a)},
+  mv(p,us,x,z,a){if(!inMap(x)||!inMap(z))return;const L=us.filter(u=>u.d.mv===1&&u.d.lift&&u.cargo.length); // loaded landing craft told to go to dry land put everyone ashore there
+    if(L.length&&G.T[cellOf(x,z)]!==1){orderLand(L,x,z);us=us.filter(u=>!L.includes(u))}if(us.length)orderMove(us,x,z,!!a)},
   atk(p,us,i){const e=findId(i);if(e&&!e.isN&&(e.p!==p||e.bridge))orderAttack(us,e)},
   task(p,us,k,x,z,i){if(!TASKS[k]||k==='covert')return;const e=findId(i);orderTask(us,k,inMap(x)?x:undefined,inMap(z)?z:undefined,e&&e.p===p&&!e.isN?e:null)},
   covert(p,us){return orderCovert(us)},
@@ -30,6 +31,7 @@ const CMD={
   up(p,i){const b=myB(p,i);return b?upgrade(b):false},
   gate(p,i){const b=myB(p,i);return b&&gateFit(b)?toGate(b):null},
   tower(p,i){const b=myB(p,i);return b?toTower(b):null},
+  mend(p,i){const b=myB(p,i);return b?repair(b):0},
   sell(p,i){const b=myB(p,i);if(b)sell(b)},
   rally(p,i,x,z){const b=myB(p,i);if(b&&inMap(x)&&inMap(z))b.rally={x,z}},
   enq(p,k,n){if(!UNITS[k]&&!BLDS[k]||defOf(k).tiny||needOf(p,k))return false;return enqueue(p,k,clamp(n|0,1,5))},
