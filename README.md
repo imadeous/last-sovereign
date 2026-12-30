@@ -38,6 +38,7 @@ The scripts share one global scope and load in this order.
 | `models.js` | Unit, building and scenery models |
 | `view.js` | Rendering, water, smoke and explosions |
 | `scars.js` | Craters and flying debris |
+| `sound.js` | Synthesised sounds and running loops |
 | `lobby.js` | Host and join by match ID |
 | `ui.js` | Controls, HUD, menus and the main loop |
 

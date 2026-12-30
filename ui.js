@@ -4,14 +4,7 @@ const ov=$('ov'),ox=ov.getContext('2d'),gl=$('gl');
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('ls_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('ls_'+k,JSON.stringify(v))}catch{}}};
 const opt=store.get('opt',{al:0,riv:1,dif:0});const newSeed=()=>1+(Math.random()*999998|0);opt.map={...mapDef(),...(opt.map||{})};if(!MAPS[opt.map.type]||!SIZES[opt.map.size])opt.map=mapDef();if(!opt.map.keep)opt.map.seed=newSeed();
 
-/* ---------- sound: small synth, no files ---------- */
-const S={ctx:null,on:store.get('snd',true),last:{},
-  start(){if(!this.ctx)try{this.ctx=new(window.AudioContext||webkitAudioContext)();const n=this.ctx.sampleRate,b=this.buf=this.ctx.createBuffer(1,n,n),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;this.out=this.ctx.createGain();this.out.gain.value=.3;this.out.connect(this.ctx.destination)}catch{}if(this.ctx&&this.ctx.state==='suspended')this.ctx.resume()},
-  ok(k,g){const t=performance.now();if(!this.on||!this.ctx||t-(this.last[k]||0)<g)return false;this.last[k]=t;return true},
-  noise(k,f,len,v,gap){if(!this.ok(k,gap))return;const c=this.ctx,s=c.createBufferSource(),l=c.createBiquadFilter(),g=c.createGain(),t=c.currentTime;s.buffer=this.buf;l.type='lowpass';l.frequency.setValueAtTime(f,t);l.frequency.exponentialRampToValueAtTime(60,t+len);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+len);s.connect(l).connect(g).connect(this.out);s.start(t,Math.random()*.5,len)},
-  tone(k,fs,v=.25,gap=80){if(!this.ok(k,gap))return;const c=this.ctx;fs.forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+i*.09;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(v*.4,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g).connect(this.out);o.start(t);o.stop(t+.13)})},
-  events(ev){for(const e of ev){if(e.x===undefined)continue;const d=hyp(e.x-V.cam.x,e.z-V.cam.z),v=clamp(1.15-d/75,0,1);if(v<=0||G.vis[cellOf(e.x,e.z)]!==2)continue;
-    if(e.t==='trace')this.noise('mg',e.k==='snipe'?5200:2600,.07,.24*v,55);else if(e.t==='muzzle')this.noise('gun',e.k==='rocket'?1500:900,e.k==='rocket'?.4:.25,.7*v,90);else if(e.t==='boom')this.noise('boom',e.big?700:1000,e.big?1.2:.6,1.1*v,90);else if(e.t==='hit')this.noise('hit',700,.3,.5*v,110)}}};
+S.on=store.get('snd',true); // the sounds are in sound.js
 
 /* ---------- menu ---------- */
 function press(box,i){[...box.children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i))}
@@ -222,7 +215,7 @@ function loop(t){requestAnimationFrame(loop);if(resize){resize=false;size()}cons
   else{const c=V.cam,s=dt*c.d*.9,k=(a)=>keys[a]?1:0;let x=k('ArrowRight')-k('ArrowLeft'),y=k('ArrowDown')-k('ArrowUp');if(document.hasFocus()&&matchMedia('(pointer:fine)').matches&&!P.size&&mouse.x>=0){if(mouse.x<3)x--;if(mouse.x>innerWidth-3)x++;if(mouse.y<3)y--;if(mouse.y>innerHeight-3)y++}if(x||y){c.tx+=(x*Math.cos(c.yaw)+y*Math.sin(c.yaw))*s;c.tz+=(-x*Math.sin(c.yaw)+y*Math.cos(c.yaw))*s}}
   if((fT+=dt)>.09){fT=0;V.syncFog()}
   if(!UI.demo)netMsg();if(UI.place)UI.place.ok=canPlace(UI.place.k,UI.me,UI.place.cx,UI.place.cy);
-  V.frame(dt,UI.paused?1:clamp(acc/DT,0,1),UI.place);overlay(dt);
+  V.frame(dt,UI.paused?1:clamp(acc/DT,0,1),UI.place);overlay(dt);S.hum(dt);
   if(!UI.demo&&(hT+=dt)>.22){hT=0;hud();if(UI.mt=!UI.mt)drawMini();if(VG.debug){const f=n=>n>=1e6?(n/1e6).toFixed(1)+' M':Math.round(n/1e3)+' K';$('geo').textContent=`Model triangles: ${f(V.body.tris)} of ${f(VG.full)}\nShadows ${f(V.shade.tris)}, ground ${f(V.landTris)}\nClusters: ${VG.clusters.toLocaleString()} on ${VG.shown} objects\nAllowed error: ${VG.tau.toFixed(1)} px\nPages in memory: ${Math.round(VG.loaded/VG.pages*100)}%`}}
   // on slow devices spend fewer triangles first, then lower the resolution (never below 60%)
   if(raw>.034)slow++;else slow=Math.max(0,slow-1);if(slow>70){slow=0;if(VG.budget>140000)VG.budget*=.75;else if(q>.62){q-=.13;resize=true}}}
