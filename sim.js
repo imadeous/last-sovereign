@@ -439,8 +439,8 @@ function physics(u,dt){const d=u.d,pl=!!d.plane;if(pl&&(u.fly<1||u.y<3))return;i
   // hulls are solid: whoever is lighter gives way, and nobody drives on into the one in front
   let sx=0,sz=0;const air=d.mv===3,big=!d.mv&&d.hw>.6,R=d.hl+(air?3.7:REACH[d.mv]),want=hyp(vx,vz);
   const a=clamp((u.x-R)/HS|0,0,HN-1),b=clamp((u.x+R)/HS|0,0,HN-1),c=clamp((u.z-R)/HS|0,0,HN-1),e=clamp((u.z+R)/HS|0,0,HN-1),U=G.units;
-  for(let j=c;j<=e;j++)for(let i=a;i<=b;i++)for(let k=hHead[j*HN+i];k>=0;k=hNext[k]){if(k===u.ix||HA[k]>0!==air)continue;const X=u.x-HX[k],Z=u.z-HZ[k],far=d.hl+HL_[k]+(big?.36:.1);if(X*X+Z*Z>far*far)continue;const o=U[k];if(o===u||o.dead||air&&(Math.abs(u.y-o.y)>2||o.d.plane&&!o.fly)||linked(u,o))continue;
-    const min=(d.hw+o.d.hw+(big&&o.d.hw>.6?.34:.08))*(1-.3*Math.max(u.sq,o.sq)),l=contact(u,o);if(l>=min)continue;o.wake=G.tick+4;const nx=HIT[0],nz=HIT[1],mine_=o.p===u.p;
+  for(let j=c;j<=e;j++)for(let i=a;i<=b;i++)for(let k=hHead[j*HN+i];k>=0;k=hNext[k]){if(k===u.ix||HA[k]>0!==air)continue;const X=u.x-HX[k],Z=u.z-HZ[k],far=d.hl+HL_[k]+(big?.52:.1);if(X*X+Z*Z>far*far)continue;const o=U[k];if(o===u||o.dead||air&&(Math.abs(u.y-o.y)>2||o.d.plane&&!o.fly)||linked(u,o))continue;
+    const min=(d.hw+o.d.hw+(big&&o.d.hw>.6?.5:.08))*(1-.25*Math.max(u.sq,o.sq)),l=contact(u,o);if(l>=min)continue;o.wake=G.tick+4;const nx=HIT[0],nz=HIT[1],mine_=o.p===u.p;
     let sh=o.d.mass/(d.mass+o.d.mass);if(mine_&&o.moving!==u.moving)sh=u.moving?sh*.6:1-(1-sh)*.6;
     const pen=(min-l)*sh;sx+=nx*pen;sz+=nz*pen;const v=vx*nx+vz*nz;if(v<0){const q=v*(mine_?Math.min(1,sh*1.3):1);vx-=nx*q;vz-=nz*q}}
   if(pl){const m=hyp(sx,sz),q=m>.2?.2/m:1;u.x+=sx*q;u.z+=sz*q;return}if(!want&&!sx&&!sz&&!u.sq&&!u.moving&&(air||passable(d.mv,cellOf(u.x,u.z)))){u.px0=u.x;u.pz0=u.z;if(!u.arm||u.arm==='inf'||air)return}
