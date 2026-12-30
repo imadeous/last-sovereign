@@ -150,7 +150,7 @@ vec2 legA(float sd,float am,float ph,float s,float limp){float f=ph+(sd<0.?3.141
  return mix(u,vec2(-1.47,.02),pr)+limp*(sd>0.?vec2(.5,1.1):vec2(.1,.35));}
 float reach(vec2 q){float a=.41*cos(q.x),c=cos(q.x-q.y);return max(a+.09,a+.42*c+.1*max(c,0.));}
 void main(){int vi=int(position.x+.5);vN=vO=vW=vC=vB=vec3(0.);vE=vM=vec4(0.);vG=0.;
- vK=vec2(iQ.w<0.?-iQ.w:1e3,floor((iR.w+.5)/64.)); // vK: height built so far, and the state of the building (damage 0 to 15, lights *16)
+ vK=vec2(iQ.w<0.?-iQ.w:1e3,floor((iR.w+.5)/64.));{int f=int(iR.z);if((f&78)==4&&iP.y>-.2)vK.y+=64.;} /* 64: rooted in the ground */ // vK: height built so far, and the state of the building (damage 0 to 15, lights *16)
  if(vi>=int(iR.y+.5)){gl_Position=vec4(2.,2.,2.,1.);return;} // unused slots in a part-filled cluster
  int pg=int(iR.x+.5);ivec2 at=ivec2((pg&3)*512+vi*2,pg>>2);vec4 A=texelFetch(uGeo,at,0),B=texelFetch(uGeo,at+ivec2(1,0),0);
  uint qn=uint(A.w),qc=uint(B.x),qm=uint(B.y),q1=uint(B.z),q2=uint(B.w); // whole numbers below 2^24, exact in a float

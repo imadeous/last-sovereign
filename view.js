@@ -5,7 +5,7 @@ const SUN=[-.52,.72,.46];
 const FRAG_COMMON=`uniform sampler2D uFog,uNoise,uCloud;uniform float uT,uLit,uW;const vec3 SUN=normalize(vec3(${SUN}));
 float seen(vec2 w){return uLit>.5?1.:texture(uFog,w/uW).r;}
 vec3 shroud(vec3 c,float f){float k=smoothstep(.02,.4,f)*.52+smoothstep(.45,.98,f)*.48;return mix(vec3(.055,.06,.055),c*mix(vec3(.8,.86,.95),vec3(1.),k),k);}`;
-const FS_UNIT=GLSL+FRAG_COMMON+`in vec3 vN,vO,vW,vC,vB;in vec4 vE;flat in vec4 vM;flat in vec2 vK;in float vG;out vec4 o;uniform vec3 uCam[36],uFac[12],cameraPosition;uniform float uDbg;
+const FS_UNIT=GLSL+FRAG_COMMON+`in vec3 vN,vO,vW,vC,vB;in vec4 vE;flat in vec4 vM;flat in vec2 vK;in float vG;out vec4 o;uniform sampler2D uGnd;uniform vec3 uCam[36],uFac[12],cameraPosition;uniform float uDbg;
 void main(){int pk=int(vM.y+.5),pal=pk%16,m=int(vM.x+.5);if(pal==15){if(int(gl_FragCoord.x)%2+int(gl_FragCoord.y)%2>0)discard;pal=0;pk-=15;} // a crown with one of our units behind it: see-through
  vec3 n=normalize(vN),c=vC;float glow=0.;
  if(m==1){vec2 q=vec2(vO.x+vO.y*.7,vO.z+vO.y*.55);float a=texture(uNoise,q*.15+.13).r,b=texture(uNoise,q*.17+.57).g;int cp=min(pal,11)*3;c=uCam[cp];if(a>.56)c=uCam[cp+1];else if(b>.6)c=uCam[cp+2];c=mix(uCam[cp],c,pk>=32?.8:pk>=16?.62:.34);} // vehicles wear a quiet pattern, soldiers a strong one
@@ -15,7 +15,7 @@ void main(){int pk=int(vM.y+.5),pal=pk%16,m=int(vM.x+.5);if(pal==15){if(int(gl_F
  else if(m==6){float k=.5+.5*sin(vM.w*4.+vO.x*2.);c*=.3+1.1*k;glow=.25+.65*k;}
  else if(m==7){c=fract((vE.x+vE.y)*2.6)<.5?vec3(.93,.74,.16):vec3(.12,.12,.11);}
 
- float px=max(fwidth(vO.x),max(fwidth(vO.y),fwidth(vO.z))),u=abs(n.x)>abs(n.z)?vO.z:vO.x,hgt=vO.y;vec3 vd=normalize(cameraPosition-vW);float gls=0.,thin=0.;bool side=abs(n.y)<.5;int st=int(vK.y+.5),dk=st>>4;float dm=float(st&15)/15.,cut=vK.x-vG;if(cut<0.)discard;
+ float px=max(fwidth(vO.x),max(fwidth(vO.y),fwidth(vO.z))),u=abs(n.x)>abs(n.z)?vO.z:vO.x,hgt=vO.y;vec3 vd=normalize(cameraPosition-vW);float gls=0.,thin=0.;bool side=abs(n.y)<.5;int st=int(vK.y+.5),dk=(st>>4)&3;float dm=float(st&15)/15.,cut=vK.x-vG;if(cut<0.)discard;
  vec3 cl=texture(uCloud,vec2(u*.23+vO.y*.04,vO.y*.2+u*.05)).rgb;
  if(m==1&&pk>=16&&pk<32&&side){float f=clamp(1.5-px*26.,0.,1.);c*=1.+.13*sin(u*25.)*f;c*=.93+.14*cl.r;}
  if(m==5){bool red=c.r>c.b*1.32&&c.r<.86;float f=clamp(1.5-px*9.,0.,1.);
@@ -53,9 +53,15 @@ void main(){int pk=int(vM.y+.5),pal=pk%16,m=int(vM.x+.5);if(pal==15){if(int(gl_F
   c=mix(c,vec3(.075,.065,.055),k*(.55+.35*dm));glow*=1.-k;gls*=1.-k;if(dm>.55&&vG>.4&&m!=14){float e=s-(1.2-dm*.52);if(e>.07&&vG>1.4)discard;if(e>0.){c=vec3(.028,.024,.02);glow=0.;gls=0.;}else if(e>-.05){float w=smoothstep(-.05,0.,e);c=mix(c,vec3(.95,.3,.05),w*w);glow=.75*w*(.55+.45*sin(uT*2.3+u*3.));}}
   if(dot(normalize(vN),vd)<0.)c*=.3;}
  if(cut<3.&&m!=14){if(cut<1.3){vec2 q=side?vec2(u,hgt):vO.xz;q=abs(fract(q*vec2(1.25,1.4))-.5);float w=.09+px*.6;if(min(q.x,q.y)>w)discard;c=vec3(.56,.25,.13);glow=0.;gls=0.;}else{float k=1.-smoothstep(2.2,3.,cut);c=mix(c,vec3(.52,.5,.46),k*.85);glow*=1.-k;gls*=1.-k;}} // going up: bare steel on top, raw walls below it
+ if((st&64)!=0&&m!=8&&m!=15&&m!=3&&m!=6){ // whatever stands on the ground takes some of it on: splashed and overgrown at the foot. Stone (128) has its colour and lies half buried in it
+  vec3 g=texture(uGnd,vW.xz/uW).rgb*(.8+.34*cl.g);float t=texture(uCloud,vW.xz*.31+vO.y*.2).g,h=texture(uCloud,vW.xz*.09+.4).r;
+  if((st&128)!=0){float f=clamp(1.5-px*9.,0.,1.),se=texture(uCloud,vec2(vO.x*.19+vO.z*.12,vO.y*.5+vO.x*.1+vO.z*.07)+vW.xz*.003).b*.62+texture(uCloud,vO.xz*.5+vO.y*.6).g*.38,gr=texture(uCloud,vec2(u*1.3,hgt*1.5)).r; // seams of ore run through the bedrock in tilted layers
+   vec3 R=mix(vec3(.47,.44,.395),g*.95,.34)*(.74+.52*t);c=mix(R,c*(.72+.56*t),smoothstep(.45,.58,se)*.86);c*=1.-.34*(1.-smoothstep(0.,.035,abs(texture(uCloud,vec2(u*.42,hgt*.8)).g-.5)))*f;c*=1.+(gr-.5)*.5*f;
+   n=normalize(n+(vec3(gr,texture(uCloud,vO.xz*.8+hgt*.4).g,texture(uCloud,vec2(hgt*.9,u*.8)+.3).b)-.5)*1.5*f);float k=smoothstep(.55,.95,normalize(vN).y+(t-.5)*.9)*smoothstep(.45,.62,h+(t-.5)*.5);c=mix(c,g,k*.85);c=mix(c,g,1.-smoothstep(.02,.3+.45*t,vG));}
+  else c=mix(c,g*.94,(1.-smoothstep(0.,.2+.85*t*t+.25*h,vG))*(side?.8:.55));}
  float df=max(dot(n,SUN),0.),up=n.y*.5+.5;vec3 L=vec3(1.18,1.08,.9)*df+mix(vec3(.34,.31,.29),vec3(.5,.56,.64),up);
  L+=cloth*vec3(.62,.56,.4)*max(dot(-n,SUN)*.8+.25,0.);vec3 hv=normalize(vd+SUN);float sp=pow(max(dot(n,hv),0.),22.)*.16*step(.01,df);
- L*=mix(.66,1.,smoothstep(-.1,1.1,vG));vec3 r=c*mix(L+thin*vec3(.34,.38,.14)*max(dot(-n,SUN)+.35,0.),vec3(1.35),glow)+sp*(m==8?.25:1.);
+ L*=mix((st&64)==0||side&&(st&128)==0?.66:.9,1.,smoothstep(-.1,1.1,vG));vec3 r=c*mix(L+thin*vec3(.34,.38,.14)*max(dot(-n,SUN)+.35,0.),vec3(1.35),glow)+sp*(m==8?.25:1.);
  if(gls>0.){vec3 rf=reflect(-vd,n);float fz=.16+.84*pow(1.-max(dot(n,vd),0.),3.);vec3 sk=mix(vec3(.3,.31,.27),mix(vec3(.72,.8,.86),vec3(.36,.56,.78),clamp(rf.y,0.,1.)),smoothstep(-.12,.12,rf.y));sk+=.22*(texture(uCloud,rf.xz*.35+uT*.002).r-.4)*step(0.,rf.y);r=mix(r,sk,gls*clamp(fz+.12,0.,.85));r+=gls*vec3(1.,.93,.75)*pow(max(dot(rf,SUN),0.),90.)*1.4;}
  if(pal>=12){float k=pal==14?.3:pal==13?.72:.93;float n1=texture(uNoise,vO.xz*.21+vO.y*.13).r;r=mix(r,mix(vec3(.055,.05,.047),vec3(.2,.12,.075),smoothstep(.52,.75,n1))*(.55+.6*max(dot(normalize(vN),SUN),0.)),k);} // burnt
  if(pal==9||pal==10)r=mix(r,uFac[pal],.62);
@@ -73,12 +79,12 @@ V.init=function(canvas){
   V.cloud=cloudTex();
   V.fogA=new Uint8Array(N*N*4).fill(255);V.fog=new THREE.DataTexture(V.fogA,N,N,THREE.RGBAFormat,THREE.UnsignedByteType);V.fog.magFilter=V.fog.minFilter=THREE.LinearFilter;V.fog.needsUpdate=true;
   const cam=[],fac=[];for(const A of ALLIANCES){for(const c of A.camo)cam.push(new THREE.Vector3(...hex(c)));fac.push(new THREE.Vector3(...hex(A.col)))}for(let i=0;i<9;i++)cam.push(new THREE.Vector3(.7,.7,.65));fac.push(new THREE.Vector3(.35,.9,.4),new THREE.Vector3(.95,.25,.2),new THREE.Vector3(.62,.62,.58)); // 9 valid spot, 10 blocked spot, 11 unclaimed
-  V.U={uT:{value:0},uFog:{value:V.fog},uNoise:{value:V.noise},uLit:{value:0},uCam:{value:cam},uFac:{value:fac},uDbg:{value:0},uCloud:{value:V.cloud},uW:{value:WORLD},uHgt:{value:null},uPx:{value:1}};VG.init();V.U.uGeo={value:VG.tex};V.U.uAni={value:ANI.tex};
+  V.U={uT:{value:0},uFog:{value:V.fog},uNoise:{value:V.noise},uLit:{value:0},uCam:{value:cam},uFac:{value:fac},uDbg:{value:0},uCloud:{value:V.cloud},uGnd:{value:V.noise},uW:{value:WORLD},uHgt:{value:null},uPx:{value:1}};VG.init();V.U.uGeo={value:VG.tex};V.U.uAni={value:ANI.tex};
   const mk=(vs,fs,o,u={})=>new THREE.RawShaderMaterial({glslVersion:THREE.GLSL3,vertexShader:vs,fragmentShader:fs,uniforms:{...V.U,...u},...o});V.mk=mk;
   V.mat=mk(VS_VIRT(GLSL),FS_UNIT,{side:THREE.DoubleSide},{uShadow:{value:0}});
   V.shm=mk(VS_VIRT(GLSL),FS_SHADOW,{side:THREE.DoubleSide,transparent:true,depthWrite:false,stencilWrite:true,stencilRef:0,stencilFunc:THREE.EqualStencilFunc,stencilZPass:THREE.IncrementStencilOp},{uShadow:{value:1}});
   V.body=new Layer(V.scene,V.mat);V.shade=new Layer(V.scene,V.shm,2);if(matchMedia('(pointer:coarse)').matches)VG.budget=300000;
-  V.VM={};V.calm=matchMedia('(prefers-reduced-motion:reduce)').matches;V.B={};const reg=(k,f,fl,cls=0)=>{const m=V.VM[k]=new VModel(f,fl,cls);V.B[k]={add:(...a)=>VG.draw(m,...a)}};
+  V.VM={};V.calm=matchMedia('(prefers-reduced-motion:reduce)').matches;V.B={};const reg=(k,f,fl,cls=0)=>{const m=V.VM[k]=new VModel(f,fl,cls);V.B[k]=/^(rock[AB]|n_(met|rem|ura)\d?)$/.test(k)?{add:(x,y,z,a,pal,tur,ph,rise)=>VG.draw(m,x,y,z,a,pal,tur,ph,rise,8192)}:{add:(...a)=>VG.draw(m,...a)}};
   for(const k in UM)if(UNITS[k])reg(k,UM[k],(UNITS[k].plane||UNITS[k].orbit?1:0)+(UNITS[k].mv===3?2:0)+(UNITS[k].cat==='inf'?8:0)+(UNITS[k].mv!==3&&(UNITS[k].w==='cannon'||UNITS[k].w==='he')&&UNITS[k].cat!=='inf'?128:0)+(UNITS[k].mv===1?8388608:0),1);for(const k in BM)if(!k.endsWith('_'))reg(k,BM[k],4,2);for(const k in PM)if(!k.endsWith('_'))reg(k,PM[k],k==='canopy'?14:/^cit/.test(k)?8:4,k==='canopy'?1:0);
   // particles
   V.fxMax=2600;V.fx=[];const g=new THREE.InstancedBufferGeometry(),cp=[],cn=[];for(let a=0;a<3;a++)for(const s of[-1,1])for(const[u,w]of[[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]){const p=[0,0,0],n=[0,0,0];p[a]=s*.5;p[(a+1)%3]=u*.5;p[(a+2)%3]=w*.5;n[a]=s;cp.push(...p);cn.push(...n)}
@@ -102,7 +108,7 @@ V.newMap=function(){
   const mixq=(x,y)=>{const[a,b]=warp(x,y),u=clamp((a-MID)/14+.5,0,1),v=clamp((b-MID)/14+.5,0,1);return[(1-u)*(1-v),u*(1-v),u*v,(1-u)*v]};const roads=[];for(const t of G.towns){if(t.sea)continue;let b=G.bridges.reduce((a,c)=>hyp(c.x-t.x,c.z-t.z)<hyp(a.x-t.x,a.z-t.z)?c:a);roads.push([t.x,t.z,b.x,b.z]);const s=G.start[t.q];if(t.home)roads.push([t.x,t.z,(s[0]+.5)*CS,(s[1]+.5)*CS])}
   const dseg=(x,z,[a,b,c,d])=>{const u=c-a,v=d-b,t=clamp(((x-a)*u+(z-b)*v)/(u*u+v*v),0,1);return hyp(x-a-u*t,z-b-v*t)};
   // every spot has a cover (turf, scrub, snow) and a soil under it. col: cover colour, alpha: kind of soil, 0 rock, .5 earth, 1 sand. so: soil colour, alpha: how much is covered
-  const LN=[0,1,2,3].map(q=>{const p=G.players.find(p=>p.q===q),n=p?p.A.biome:'temperate',L=LANDS[n];return[hex(L[0]),hex(L[1]),hex(L[2]),L[3],L[4]]}),so=new Uint8Array(M*M*4),SAND=hex('#cdbb8c'),MUD=hex('#8d8462'),WOOD=hex('#4a3f2b'),LITTER=hex('#55602f'),ROCK=hex('#7d786c');
+  const LN=[0,1,2,3].map(q=>{const p=G.players.find(p=>p.q===q),n=p?p.A.biome:'temperate',L=LANDS[n];return[hex(L[0]),hex(L[1]),hex(L[2]),L[3],L[4]]}),so=new Uint8Array(M*M*4),SAND=hex('#cdbb8c'),MUD=hex('#8d8462'),WOOD=hex('#4a3f2b'),LITTER=hex('#55602f'),ROCK=hex('#7d786c'),GRAV=hex('#8f8570');
   const mixc=(A,i,e,f)=>{for(let j=0;j<3;j++)A[i+j]+=(e[j]*255-A[i+j])*f},bare=(i,f)=>{so[i+3]*=1-f},kind=(i,k,f)=>{col[i+3]+=(k*255-col[i+3])*f};
   const own=!!(G.map&&G.map.own),H=G.H,SNOW=hex('#e2e8ec'),cold=n=>/temperate|alpine|snow|urban/.test(n),colds=[0,1,2,3].map(q=>{const p=G.players.find(p=>p.q===q);return cold(p?p.A.biome:'temperate')});
   const field=k=>{const F=new Float32Array(N*N);for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const c=y*N+x;let s=0;for(let j=-1;j<2;j++)for(let i=-1;i<2;i++)if(T[c+j*N+i]===k)s+=(i?1:2)*(j?1:2);F[c]=s/16}return(x,y)=>{const a=clamp(x/2-.25,0,N-1.01),b=clamp(y/2-.25,0,N-1.01),i=a|0,j=b|0,u=a-i,v=b-j,c=j*N+i;return(F[c]*(1-u)+F[c+1]*u)*(1-v)+(F[c+N]*(1-u)+F[c+N+1]*u)*v}},wood=field(3),rock=field(2);
@@ -114,11 +120,13 @@ V.newMap=function(){
     if(wm>.05){const f=clamp((wm-.05)/.3,0,1);mixc(so,i,SAND,Math.min(1,f*1.6)*.85);kind(i,1,f);bare(i,Math.min(1,f*1.5));if(wm>.7)mixc(so,i,MUD,.7*clamp((wm-.7)/.2,0,1))}
     if(H&&H[c]>.4){const h=hAt(x+.5,y+.5),sl=hyp(hAt(x+2,y+.5)-hAt(x-1,y+.5),hAt(x+.5,y+2)-hAt(x+.5,y-1))/3,f=clamp((sl-.42)*2.2,0,1);if(f>0){mixc(so,i,ROCK,f*.8);kind(i,0,f);bare(i,f)}if(h>9&&colds[quad(x>>1,y>>1)]){const f=clamp((h-9.5+nz(x*3%M,y*3%M)*3-sl*1.2)/2.5,0,1);mixc(col,i,SNOW,Math.min(1,f*3));so[i+3]+=(255-so[i+3])*f}}}
   // roads, towns and ore only where they are
-  const area=(x0,z0,x1,z1,fn)=>{for(let y=Math.max(0,z0|0);y<=Math.min(M-1,z1);y++)for(let x=Math.max(0,x0|0);x<=Math.min(M-1,x1);x++)fn((y*M+x)*4,x+.5,y+.5,x,y)},done=new Uint8Array(M*M),DIRT=hex('#96815c'),PAVE=hex('#8f8878');
+  const area=(x0,z0,x1,z1,fn)=>{for(let y=Math.max(0,z0|0);y<=Math.min(M-1,z1);y++)for(let x=Math.max(0,x0|0);x<=Math.min(M-1,x1);x++)fn((y*M+x)*4,x+.5,y+.5,x,y)},done=new Uint8Array(M*M),DIRT=hex('#96815c'),PAVE=hex('#8a7f68');
   for(const s of roads)area(Math.min(s[0],s[2])-5,Math.min(s[1],s[3])-5,Math.max(s[0],s[2])+5,Math.max(s[1],s[3])+5,(i,a,b,x,y)=>{if(done[i>>2])return;const d=dseg(a,b,s)+nz(x*2%M,y*2%M)*1.6-.8,f=clamp((3-d)/1.6,0,1);if(f>0){if(f>=1)done[i>>2]=1;mixc(so,i,DIRT,f*.7);bare(i,f*(d<.5?.72:.95));kind(i,.5,f)}}); // two worn tracks with grass between
-  for(const t of G.towns)if(!t.sea)area(t.x-30,t.z-30,t.x+30,t.z+30,(i,a,b,x,y)=>{const r=t.wk?6:KIND[t.kind].zone*2,f=clamp((r+nz(x,y)*5-1-hyp(a-t.x,b-t.z))/3,0,1);if(f>0){mixc(so,i,PAVE,f*.7);bare(i,f*(t.kind==='city'?.75:t.kind==='town'?.5:.25));kind(i,.5,f)}});
-  for(const o of G.nodes){const e=hex({met:'#8f5030',rem:'#8d6a92',ura:'#6f7440',oil:'#39332a'}[o.k]);area(o.x-11,o.z-11,o.x+11,o.z+11,(i,a,b,x,y)=>{const f=clamp((9.2-hyp(a-o.x,b-o.z)-nz(x*2%M,y*2%M)*4)/3,0,1);if(f>0){mixc(so,i,e,f*.85);bare(i,f);kind(i,.5,f)}})}
+  for(const t of G.towns)if(!t.sea)area(t.x-30,t.z-30,t.x+30,t.z+30,(i,a,b,x,y)=>{const r=t.wk?6:KIND[t.kind].zone*2,f=clamp((r+nz(x,y)*5-1-hyp(a-t.x,b-t.z))/3,0,1);if(f>0){mixc(so,i,PAVE,f*.32);bare(i,f*(t.kind==='city'?.5:t.kind==='town'?.3:.14)*(.4+1.2*nz(x*3%M,y*3%M)));kind(i,.5,f*.5)}});
+  // deposits: the bedrock comes through along a ridge. The soil round it is stained, in streaks and patches, not painted over
+  for(const o of G.nodes){const e=hex({met:'#7a4a34',rem:'#77687a',ura:'#66683f',oil:'#2f2921'}[o.k]),w=o.ridge=(o.id*2.399)%3.1416,C=Math.cos(w),S=Math.sin(w);area(o.x-16,o.z-16,o.x+16,o.z+16,(i,a,b,x,y)=>{const u=(a-o.x)*C+(b-o.z)*S,v=-(a-o.x)*S+(b-o.z)*C,n1=nz(x*2%M,y*2%M),n2=nz((x*5+31)%M,(y*5+17)%M),n3=nz((x*9+7)%M,(y*9+3)%M),d=hyp(u*.8,v*1.18)+(n1-.5)*9+(n2-.5)*5,f=clamp((9-d)/6,0,1);if(f>0){const r=o.k==='oil'?.35:.75;mixc(so,i,ROCK,f*r*.5);mixc(so,i,e,f*clamp(n2*1.5-.25+(n3-.5)*.6,0,1)*.62);if(o.k==='oil'){let q=0;for(const[U,W,L,H]of[[-2.9,-1.6,2.5,1.7],[2.7,2.3,2.5,1.7],[3,-2.7,2.7,2.1]])q=Math.max(q,clamp((1.25-hyp((u-U)/L,(v-W)/H)+(n3-.5)*.5)/.4,0,1));if(q>0){mixc(so,i,GRAV,q*.75);bare(i,q);kind(i,.25,q)}}bare(i,clamp(f*1.5-.35+(n3-.5)*.9,0,1)*.92);kind(i,.3,f*r)}})}
   const seenC=new Uint8Array(M*M*4);for(let i=0;i<M*M*4;i+=4){const f=so[i+3]/255;for(let j=0;j<3;j++)seenC[i+j]=so[i+j]*(1-f)+col[i+j]*f;seenC[i+3]=255}
+  {if(V.gndT)V.gndT.dispose();const t=V.gndT=new THREE.DataTexture(seenC,M,M,THREE.RGBAFormat,THREE.UnsignedByteType);t.magFilter=t.minFilter=THREE.LinearFilter;t.needsUpdate=true;V.U.uGnd.value=t}
   {const L=wangLay(G.seed),a=new Uint8Array(WN*WN*4);for(let i=0;i<WN*WN;i++){a[i*4]=L[i];a[i*4+1]=R()*WVAR|0;a[i*4+3]=255}V.wangL=L;if(V.wangT)V.wangT.dispose();const t=V.wangT=new THREE.DataTexture(a,WN,WN,THREE.RGBAFormat,THREE.UnsignedByteType);t.magFilter=t.minFilter=THREE.NearestFilter;t.needsUpdate=true;
    if(!V.wat){const{A,W,H}=wangAtlas(V.cloud.image.data,V.cloud.image.width),t=V.wat=new THREE.DataTexture(A,W,H,THREE.RGBAFormat,THREE.UnsignedByteType);t.magFilter=t.minFilter=THREE.LinearFilter;t.needsUpdate=true}}
   V.colD=seenC;if(!V.grd)V.grd=groundTex();const st=V.soilT=new THREE.DataTexture(so,M,M,THREE.RGBAFormat,THREE.UnsignedByteType);st.magFilter=st.minFilter=THREE.LinearFilter;st.needsUpdate=true;const ct=V.colT=new THREE.DataTexture(col,M,M,THREE.RGBAFormat,THREE.UnsignedByteType);ct.magFilter=ct.minFilter=THREE.LinearFilter;ct.needsUpdate=true;
@@ -154,11 +162,14 @@ V.newMap=function(){
      float al=mix(.42,.95,smoothstep(0.,1.05,dep));al=max(max(al,fr),fo*.95)*smoothstep(-.12,.12,e);o=vec4(shroud(c,off?0.:seen(p)),al);}`,{transparent:true,depthWrite:false},{uShore:{value:V.shoreT}}));V.sea.frustumCulled=false;V.sea.renderOrder=1;V.scene.add(V.sea);
   // scenery
   const CK=N/16;V.chunks=Array.from({length:CK*CK},(_,i)=>({x:((i%CK)+.5)*16*CS,z:((i/CK|0)+.5)*16*CS,a:[],b:[]}));V.props=[];const chunk=(x,z)=>V.chunks[(clamp(z/32|0,0,CK-1))*CK+clamp(x/32|0,0,CK-1)],names=[0,1,2,3].map(q=>{const p=G.players.find(p=>p.q===q);return p?p.A.biome:'temperate'});
+  V.biN=names;
   const quay=G.towns.filter(t=>t.pier).map(t=>[t.x,t.z,t.x+(t.pier[0]-t.cx)*CS+.01,t.z+(t.pier[1]-t.cy)*CS]),paved=(x,z,r)=>onStreet(x,z,r)||quay.some(q=>dseg(x,z,q)<r);
   const ore=(x,z)=>G.nodes.some(n=>Math.abs(n.x-x)<6.5&&Math.abs(n.z-z)<6.5);
   for(let c=0;c<N*N;c++){const q=quad(c%N,c/N|0),x=c%N,y=c/N|0;if(T[c]>1&&paved(cx(c),cz(c),2.9))continue;if(T[c]===3||T[c]===2&&R()<(G.H&&G.H[c]>3?.13:.62)){const k=T[c]===2?(R()<.5?'rockA':'rockB'):bi[q][2]+['','2','3'][R()*3|0],o=[k,cx(c)+(R()-.5)*.9,cz(c)+(R()-.5)*.9,R()*6.28,0,c];V.props.push(o);chunk(o[1],o[2]).a.push(o)}
     else if(T[c]===0&&x>1&&y>1&&x<N-2&&y<N-2){let e=0,w=0;for(let i=0;i<8;i++){const k=T[c+NB[i][1]*N+NB[i][0]];if(k>1)e=1;else if(k===1)w=1}const P=w?.4:e?.6:.12;if(R()>P)continue;const L=w?SHORE[names[q]]||SHORE.temperate:UNDER[names[q]]||UNDER.temperate,o=[L[R()*L.length|0],cx(c)+(R()-.5)*1.5,cz(c)+(R()-.5)*1.5,R()*6.28,c];if(ore(o[1],o[2])||paved(o[1],o[2],3.1)||onSpan(o[1],o[2]))continue;chunk(o[1],o[2]).b.push(o)}}
-  for(const n of G.nodes){n.pts=[];const c=n.k==='oil'?3:17;for(let i=0;i<c;i++){const a=n.k==='oil'?i*2.09+.6:i*2.4,r=n.k==='oil'?3.5:.9+Math.sqrt(i)*1.05;n.pts.push([n.x+Math.cos(a)*r,n.z+Math.sin(a)*r,R()*6])}}
+  for(const n of G.nodes){n.pts=[];const w=n.ridge||0,C=Math.cos(w),S=Math.sin(w),put=(k,u,v,a)=>n.pts.push([n.x+u*C-v*S,n.z+u*S+v*C,a,k]);
+    if(n.k==='oil'){put('n_oil',-2.9,-1.6,-w+.3);put('n_oil',2.7,2.3,-w+2.9);put('n_oil2',3,-2.7,-w+.1);for(const[u,v]of[[-.4,.5],[-3.6,2.4],[.2,-4.3]])put("n_seep",u+R()-.5,v+R()-.5,R()*6);continue}
+    const k='n_'+n.k;for(let i=0;i<4;i++)put(k,(i-1.5)*2.5+(R()-.5)*1.1,(R()-.5)*2,-w+(R()-.5)*.7+(R()<.5?3.14:0));for(let i=0;i<8;i++)put(k+'2',(R()-.5)*12,(R()+R()-1)*4.4,R()*6);for(let i=0;i<13;i++)put(k+'3',(R()+R()-1)*8.6,(R()+R()-1)*6.2,R()*6)}
   V.br=G.bridges.map(b=>({b,m:new VModel(q=>bridgeModel(q,b),0)}));
   V.roadV=-1;V.deco=null;V.townK=null;V.tar=G.hw||[];V.fx.length=V.pf.length=V.gd.length=V.sc.length=V.db.length=V.gone.length=V.fires.length=V.later.length=V.dead.length=V.trs.length=0;V.syncFog();};
 V.syncFog=function(){const v=G.vis,a=V.fogA;let ch=0;for(let i=0;i<v.length;i++){const w=v[i]===2?255:v[i]?112:0,o=a[i*4];if(o!==w){const n=Math.abs(w-o)<26?w:o+(w>o?40:-26);a[i*4]=n<0?0:n>255?255:n;ch=1}}if(ch)V.fog.needsUpdate=true};
@@ -385,7 +396,7 @@ V.frame=function(dt,al,ghost){
       if(b.k==='factory'&&b.act>.7&&Math.random()<dt*5)for(let i=0;i<7;i++)FX(b.x+3.9,.8,b.z+2.1,rr(-2,2),rr(1,4),rr(-2,2),.09,0,rr(.2,.5),[1,.92,.6],1,9)}}
   V.stepGone(UI.paused?0:dt,B);V.civics(dt,B);
   for(const t of G.towns)if(t.p&&!t.sea&&t.wk&&t.blds.length&&on(t.x,t.z,60))B.flag.add(t.x,0,t.z,0,t.p.al);
-  for(const n of G.nodes){if(n.amt<=0||!on(n.x,n.z,160))continue;n.act+=((G.t-n.actT<3?1.5:.75)-n.act)*Math.min(1,dt);n.clk=(n.clk+dt*n.act)%6000;const c=n.k==='oil'?n.pts.length*Math.min(1,n.amt/n.max+.3):Math.max(.6,n.pts.length*Math.min(1,n.amt/n.max));for(let i=0;i<c;i++){const p=n.pts[i];B['n_'+n.k].add(p[0],0,p[1],p[2],0,0,n.clk+i*1.9,n.k==='oil'?1:.8+.2*Math.min(1,c-i))}}
+  for(const n of G.nodes){if(n.amt<=0||!on(n.x,n.z,160))continue;n.act+=((G.t-n.actT<3?1.5:.75)-n.act)*Math.min(1,dt);n.clk=(n.clk+dt*n.act)%6000;const c=n.k==='oil'?n.pts.length*Math.min(1,n.amt/n.max+.3):Math.max(.6,n.pts.length*Math.min(1,n.amt/n.max));for(let i=0;i<c;i++){const p=n.pts[i];B[p[3]].add(p[0],0,p[1],p[2],0,0,n.clk+i*1.9,n.k==='oil'?1:.86+.14*Math.min(1,c-i))}}
   {const near=V.cam.d<110;for(const k of V.chunks){if(!on(k.x,k.z,120+26000/V.cam.d))continue;for(const p of k.a)if(!V.tar[p[5]]&&on(p[1],p[2],70)){const f=p[6];if(p[7]>V.time)B[p[0]].add(p[1],p[4],p[2],p[3],15);else if(!f)B[p[0]].add(p[1],p[4],p[2],p[3],0);else{const w=Math.max(0,V.time-f.t),sw=f.k*Math.exp(-w*1.5)*Math.sin(w*7)*Math.cos(f.a-p[3]);B[p[0]].add(p[1],p[4],p[2],p[3],f.b>V.time?13:0,sw,0,1,0,PMF|16);if(w>4&&!(f.b>V.time))p[6]=null}}if(near)for(const p of k.b)if(!G.bg[p[4]]&&!V.tar[p[4]]&&G.vis[p[4]]&&!(p[8]>V.time)&&on(p[1],p[2],30)){let r=1;if(p[5]){const w=V.time-p[5];if(w>40)p[5]=0;else r=.965+.035*clamp((w-25)/15,0,1)}B[p[0]].add(p[1],0,p[2],p[3],0,0,0,r)}}}
   for(let i=V.chutes.length-1;i>=0;i--){const c=V.chutes[i];c.t+=UI.paused?0:dt;if(c.t>9){V.chutes.splice(i,1);continue}if(on(c.x,c.z,40)&&G.vis[cellOf(c.x,c.z)]===2)B.canopy.add(c.x,(c.sea?-.85:0)-Math.max(0,c.t-6.5)*.16,c.z,c.a,c.al,c.s,1+Math.min(1,c.t/1.9))}
   V.airShots();V.stepDead(UI.paused?0:dt);V.wild(UI.paused?0:dt);

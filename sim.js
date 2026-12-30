@@ -178,8 +178,8 @@ function killB(b,by,sold){if(b.gone)return;
   if(!G.hold){rebuildNav();recount()}emit(sold?'sold':'boom',{x:b.x,z:b.z,s:b.d.gen?1.6:b.w*1.1,big:b.w>1,bld:!b.d.wall,tall:b.d.gen?7:0,b});
   if(b.p&&!sold){b.p.lost++;if(b.d.gen)say(b.p,'A wind turbine is down. Fuel use rises',b.x,b.z,'warn');else if(b.d.civ)say(b.p,'Civilian homes destroyed. Population limit falls',b.x,b.z,'warn');else if(!b.d.wall)say(b.p,b.d.n+' destroyed',b.x,b.z,'warn')}
   if(by&&by.p){by.p.kills++;if(b.p!==by.p)judge(b,by)}}
-function recount(){G.mil=G.blds.filter(b=>b.p&&!b.d.civ&&!b.d.wall&&!shielded(b));for(const p of G.players){p.cap=0;p.cnt={};p.use=0;p.rate={};p.grid=0;p.wind=0;p.hqL=1}
-  for(const b of G.blds)if(b.p){if(b.k==='hq')b.p.hqL=Math.max(b.p.hqL,b.lvl);b.p.cap+=capOf(b);b.p.wind+=b.d.gen||0;b.p.cnt[b.k]=(b.p.cnt[b.k]||0)+1;b.p.use+=b.d.use||0;b.p.rate[b.k]=(b.p.rate[b.k]||0)+LVL(b);if(b.k==='power'&&b.done>=1)b.p.grid+=GRID*LVL(b)}
+function recount(){G.mil=G.blds.filter(b=>b.p&&!b.d.civ&&!b.d.wall&&!shielded(b));for(const p of G.players){p.cap=0;p.cnt={};p.use=0;p.rate={};p.grid=0;p.wind=0;p.hqL=1;p.ware=0}
+  for(const b of G.blds)if(b.p){if(b.k==='hq')b.p.hqL=Math.max(b.p.hqL,b.lvl);b.p.cap+=capOf(b);b.p.wind+=b.d.gen||0;b.p.cnt[b.k]=(b.p.cnt[b.k]||0)+1;b.p.use+=b.d.use||0;b.p.rate[b.k]=(b.p.rate[b.k]||0)+LVL(b);if(b.k==='power'&&b.done>=1)b.p.grid+=GRID*LVL(b);if(b.d.store&&b.done>=1)b.p.ware=Math.max(b.p.ware,b.lvl)}
   for(const t of G.towns)if(t.lit&&t.p)t.p.use+=demand(t);for(const p of G.players)p.cap=Math.min(MAX_POP,Math.round(p.cap));}
 // building levels
 function upgrade(b){if(!b.p||b.lvl>2||b.up||b.done<1||!UPTEXT[b.k]||(b.lvl===2&&!has(b.p,'data')))return false;b.up={f:0};return true}
@@ -366,8 +366,10 @@ function beach(u,dt){const o=u.o,bx=cx(o.bc),bz=cz(o.bc);if(o.st==='go'){const d
   if(o.w<.5)return;const L=o.out.filter(m=>!m.dead&&m.o.t==='idle');if(o.tx!==undefined&&L.length)orderMove(L,o.tx,o.tz,true);u.o={t:'idle'};u.ax=u.x;u.az=u.z}
 
 /* ---------- economy and production ---------- */
-const pool=(p,k)=>k==='E'?p.res.oil+p.res.ura*4:p.res.met+p.res.rem*4;
-function take(p,a,b,v){const x=Math.min(p.res[a],v);p.res[a]-=x;v-=x;if(v>0)p.res[b]=Math.max(0,p.res[b]-v/4)}
+// uranium and REM stand in for oil and metal once those run out. A unit of them covers RARE units, more with a warehouse
+const RARE=6,rareOf=p=>RARE*(p.ware?1.15+.1*p.ware:1);
+const pool=(p,k)=>k==='E'?p.res.oil+p.res.ura*rareOf(p):p.res.met+p.res.rem*rareOf(p);
+function take(p,a,b,v){const x=Math.min(p.res[a],v);p.res[a]-=x;v-=x;if(v>0)p.res[b]=Math.max(0,p.res[b]-v/rareOf(p))}
 function pay(p,m,e){if(pool(p,'M')<m||pool(p,'E')<e)return false;take(p,'met','rem',m);take(p,'oil','ura',e);return true}
 const defOf=k=>UNITS[k]||BLDS[k];
 const queOf=k=>{const u=UNITS[k];return u?(u.cat==='air'?u.bld:u.cat):BLDS[k].tab};
@@ -403,13 +405,14 @@ const padPos=(b,s)=>{const c=padsOf(b)/2,q=[4,3,2.45][c-3];return[b.x-.25*(c-3)+
 
 function haul(u,dt){const p=u.p;
   if(u.back){ // carrying a load home
-    if(!u.ref||u.ref.gone||u.ref.p!==p||(G.tick+u.id)%45===0){let b=null,bd=1e9;for(const r of G.blds)if(r.p===p&&r.done>=1&&r.d.takes&&r.d.takes.includes(u.res)){const d=hyp(r.x-u.x,r.z-u.z);if(d<bd){bd=d;b=r}}u.ref=b;if(!b){u.moving=0;return}}
-    if(edist(u,u.ref)<2.6){u.moving=0;u.wt=(u.wt||0)+dt;if(u.wt>1){p.res[u.res]+=u.load*LVL(u.ref)*(p.human?1:.5+.5*p.diff);u.ref.actT=G.t;u.load=0;u.back=0;u.wt=0;u.los=undefined;if(u.wish&&G.nodes.some(n=>n.k===u.wish&&n.amt>0&&knows(p,n))){u.want=u.wish;u.wish=null;u.job=null}}}
+    if(!u.ref||u.ref.gone||u.ref.p!==p||(G.tick+u.id)%45===0){let b=null,bd=1e9;const R=G.blds.filter(r=>r.p===p&&r.done>=1&&r.d.takes&&r.d.takes.includes(u.res));u.rl=R.reduce((m,r)=>Math.max(m,LVL(r)),1);for(const r of R.length?G.blds:[])if(r.p===p&&r.done>=1&&(r.d.store||r.d.takes&&r.d.takes.includes(u.res))){const d=hyp(r.x-u.x,r.z-u.z);if(d<bd){bd=d;b=r}}u.ref=b;if(!b){u.moving=0;return}}
+    if(edist(u,u.ref)<2.6){u.moving=0;u.wt=(u.wt||0)+dt;if(u.wt>1){p.res[u.res]+=u.load*(u.ref.d.store?u.rl:LVL(u.ref))*(p.human?1:.5+.5*p.diff);u.ref.actT=G.t;if(u.ref.d.store)emit('door',{x:u.ref.x,z:u.ref.z,b:u.ref});u.load=0;u.back=0;u.wt=0;u.los=undefined;if(u.wish&&G.nodes.some(n=>n.k===u.wish&&n.amt>0&&knows(p,n))){u.want=u.wish;u.wish=null;u.job=null}}}
     else go(u,{x:u.ref.x,z:u.ref.z,key:'b'+u.ref.id,b:u.ref},dt);
   }else{
     if(!u.job||u.job.amt<=0){u.job=pickNode(u);if(!u.job){if(u.load>0)u.back=1;u.moving=0;return}}
     const n=u.job;
-    if(hyp(n.x-u.x,n.z-u.z)<4.4+(u.id%3)*.4){u.moving=0;u.res=n.k;n.actT=G.t;const g=Math.min(dt*(u.d.haul>100?28:18),n.amt,haulCap(u)-u.load);u.load+=g;n.amt-=g;if(u.load>=haulCap(u)-.01||n.amt<=0){u.back=1;u.ref=null;u.los=undefined}}
+    if(hyp(n.x-u.x,n.z-u.z)<4.4+(u.id%3)*.4){u.moving=0;u.res=n.k;n.actT=G.t;const g=Math.min(dt*(u.d.haul>100?28:18),n.amt,haulCap(u)-u.load);u.load+=g;n.amt-=n.k==='ura'||n.k==='rem'?g*.5:g; // rich ore: these deposits last twice as long
+     if(u.load>=haulCap(u)-.01||n.amt<=0){u.back=1;u.ref=null;u.los=undefined}}
     else go(u,{x:n.x,z:n.z,key:'n'+n.id},dt);
   }}
 // trucks only know what their side has seen. The nearest metal and oil to headquarters are on the survey maps from the start

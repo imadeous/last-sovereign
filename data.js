@@ -116,8 +116,9 @@ const BLDS = {
   hq:      {n:'Headquarters',    w:4,h:4,hp:3200,vis:15,use:0,cap:20, d:'The seat of your people. You cannot build without it.'},
   refMet:  {n:'Metal/REM refinery',  tab:'bld',w:3,h:3,m:140,e:20,t:12,hp:1100,vis:8,use:0.37,takes:['met','rem'],d:'Refines both metal and rare earths (REM). Comes with a truck.'},
   refOil:  {n:'Oil refinery',    tab:'bld',w:3,h:3,m:130,e:10,t:12,hp:1000,vis:8,use:0.15, takes:['oil'],d:'Turns oil into energy. Comes with a truck.'},
-  refUra:  {n:'Uranium refinery',tab:'bld',w:3,h:3,m:260,e:60,t:20,hp:1200,vis:8,use:0.45, takes:['ura'],req:'factory',d:'One load of uranium gives four times the energy of oil.'},
+  refUra:  {n:'Uranium refinery',tab:'bld',w:3,h:3,m:260,e:60,t:20,hp:1200,vis:8,use:0.45, takes:['ura'],req:'factory',d:'A little goes a long way: uranium gives six times the energy of oil.'},
   power:   {n:'Power plant',     tab:'bld',w:4,h:3,m:170,e:15,t:14,hp:1200,vis:8,use:0, req:'refOil',d:'Cuts the fuel your base burns by 65%, up to its capacity. Spare power speeds up all production.'},
+  ware:    {n:'Warehouse',       tab:'bld',w:4,h:3,m:180,e:25,t:14,hp:1300,vis:9,use:0.2,req:'refMet',store:1,d:'Trucks can unload any resource here, so place it near far deposits. Uranium and REM in good storage last 25% longer.'},
   depot:   {n:'Fuel shed',       tab:'bld',w:3,h:2,m:110,e:20,t:10,hp:650,vis:8,use:0,req:'refOil',d:'Pipes fuel from your refinery to liberated settlements nearby. Fuel lifts trust and speeds up their economy, and uses a little of your oil.'},
   grid:    {n:'Distribution station',tab:'bld',w:2,h:2,m:90,e:20,t:9,hp:600,vis:8,use:0,req:'power',d:'Sends power to liberated settlements nearby. Connects by itself to your power plant and your nearest wind farm. Power wins trust and restarts their economy.'},
   barracks:{n:'Barracks',        tab:'bld',w:3,h:2,m:110,e:20,t:10,hp:900, vis:8,use:0.22,req:'refMet',makes:1,d:'Trains infantry.'},
@@ -175,7 +176,7 @@ const TABS = [['bld','Base'],['def','Defense'],['inf','Infantry'],['veh','Vehicl
 const LVL=b=>1+.35*(b.lvl-1);
 const GRID=2.4; // energy per second one power plant can carry
 const upCost=b=>({m:Math.round((b.d.m||320)*.7*b.lvl),e:Math.round((b.d.e||90)*1.1*b.lvl),t:Math.round((b.d.t||22)*(.8+.5*b.lvl))});
-const UPTEXT={hq:'longer building queue (3, then 5), builds 20% faster, wider range',cpost:'wider range',refMet:'35% more from every load',refOil:'35% more from every load',refUra:'35% more from every load',power:'35% more capacity',depot:'wider reach, faster recovery',barracks:'trains 35% faster',factory:'builds 35% faster',hangar:'room for 2 more, builds 35% faster',aero:'parking for 2 more, builds and rearms 35% faster',dockyard:'builds 35% faster',data:'35% faster unit upgrades, wider radar',hospital:'heals 35% faster and farther',sentry:'25% more damage, longer range',cannon:'25% more damage, longer range',samsite:'25% more damage, longer range'};
+const UPTEXT={ware:'uranium and REM last another 10% longer',hq:'longer building queue (3, then 5), builds 20% faster, wider range',cpost:'wider range',refMet:'35% more from every load',refOil:'35% more from every load',refUra:'35% more from every load',power:'35% more capacity',depot:'wider reach, faster recovery',barracks:'trains 35% faster',factory:'builds 35% faster',hangar:'room for 2 more, builds 35% faster',aero:'parking for 2 more, builds and rearms 35% faster',dockyard:'builds 35% faster',data:'35% faster unit upgrades, wider radar',hospital:'heals 35% faster and farther',sentry:'25% more damage, longer range',cannon:'25% more damage, longer range',samsite:'25% more damage, longer range'};
 const TECH={ // three tracks per unit kind: weapons, armor, movement
   inf:{m:110,e:35,n:['Infantry weapons','Body armor','Field training']},veh:{m:190,e:60,n:['Vehicle guns','Vehicle armor','Engines']},
   air:{m:210,e:80,n:['Aircraft weapons','Airframes','Jet engines']},nav:{m:200,e:65,n:['Naval guns','Hull armor','Ship engines']}};
@@ -183,5 +184,5 @@ const TECHD=['+15% damage and a little range per level','+18% health per level',
 const techCost=(c,l)=>({m:Math.round(TECH[c].m*(1+l*1.1)),e:Math.round(TECH[c].e*(1+l*1.1)),t:26+l*20});
 
 // Same fields in the same order for every unit and building: big battles run about twice as fast this way.
-{const F='k n cat bld tab m e t hp sp r rng min dmg cd w wh h hit vis req d arm mv nv deep alt tur twin arc spl heal stealth c4 haul carry lift orbit scr plane ammo use cap civ takes makes pads sea wall gun gen bar soft cov gate tiny crew sar ac tr tt su flr gx'.split(' ');
+{const F='k n cat bld tab m e t hp sp r rng min dmg cd w wh h hit vis req d arm mv nv deep alt tur twin arc spl heal stealth c4 haul carry lift orbit scr plane ammo use cap civ takes store makes pads sea wall gun gen bar soft cov gate tiny crew sar ac tr tt su flr gx'.split(' ');
  for(const S of[UNITS,BLDS])for(const k in S){const o={};for(const f of F)o[f]=S[k][f];S[k]=o}}

@@ -106,7 +106,7 @@ function trace(P,s,e){
 /* ---------- merchant ships ---------- */
 // They call at the docks of settlements we hold and swap what we have plenty of for what is running out. No money: goods for goods, and the ship keeps a share.
 // Large ships need deep water at the dock; elsewhere a small coaster comes with half the load. Enemy warships near the route turn them back.
-const TRADE={met:{n:'metal',v:1,want:360},oil:{n:'oil',v:1,want:240},ura:{n:'uranium',v:4,want:24},rem:{n:'REM',v:4,want:24}},CUT=.85;
+const TRADE={met:{n:'metal',v:1,want:360},oil:{n:'oil',v:1,want:240},ura:{n:'uranium',v:RARE,want:24},rem:{n:'REM',v:RARE,want:24}},CUT=.85;
 function dealOf(p,load){let lo=null,hi=null,a=.7,b=1.3;for(const k in TRADE){const f=p.res[k]/TRADE[k].want;if(f<a){a=f;lo=k}if(f>b){b=f;hi=k}}if(!lo||!hi)return null;const L=TRADE[lo],H=TRADE[hi],v=Math.min(load,(p.res[hi]-H.want)*H.v),give=Math.floor(v/H.v),get=Math.floor(give*H.v*CUT/L.v);return get>0&&v>=20?{hi,lo,give,get}:null}
 function seaway(t){const o=cellOf(cx(t.dock[1]*N+t.dock[0]),cz(t.dock[1]*N+t.dock[0])),e=nearPass(1,o,9);if(e<0)return null;for(const big of[1,0]){if(big&&nearPass(4,e,4)<0)continue;OPEN.set(big?G.dp:G.np);for(const b of G.bridges)for(const c of b.cells)OPEN[c]=0;if(big)for(let j=-5;j<=5;j++)for(let i=-5;i<=5;i++){const x=e%N+i,y=(e/N|0)+j;if(x>0&&y>0&&x<N-1&&y<N-1&&G.np[y*N+x])OPEN[y*N+x]=1}
     flood(OPEN,TMP,[e]);let s=-1,b=65535;for(let q=3;q<N-3;q++)for(const c of[3*N+q,(N-4)*N+q,q*N+3,q*N+N-4])if(TMP[c]<b&&(!big||G.dp[c])){b=TMP[c];s=c}if(s<0||s===e)continue;const pts=trace(OPEN,s,e);if(pts)return{pts,len:pts[pts.length-1][2],big}}return null}

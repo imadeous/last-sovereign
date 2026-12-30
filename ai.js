@@ -25,7 +25,7 @@ const DOC={
   sky:  {n:'air assault',      w:{armor:.9,mixed:1.5,siege:.7,raid:.8,jaeger:.8,air:3,drop:2.4},   agg:1,   fort:.9,flank:.6, plan:['hangar','data','aero']},
   sea:  {n:'coastal war',      w:{armor:1,mixed:2,siege:1.2,raid:1,jaeger:1.3,air:1,drop:1.6},     agg:1,   fort:1, flank:.6, plan:['data','dockyard','hangar']}};
 const DOCOF={NACF:'spear',AASL:'swarm',EDC:'combi',LGA:'blitz',SCDU:'swarm',IHC:'fort',NMA:'sea',EPRU:'sky',AJMC:'sky'};
-const AI_PLAN=[['refMet',1],['refOil',1],['barracks',1],['factory',1],['power',1],['refMet',2],['*',0],['data',1],['cpost',1],['*',1],['refUra',1],['hospital',1],['hangar',1],['*',2],['factory',2],['refOil',2],['barracks',2],['power',2],['aero',1],['dockyard',1],['factory',3],['barracks',3]];
+const AI_PLAN=[['refMet',1],['refOil',1],['barracks',1],['factory',1],['power',1],['refMet',2],['*',0],['data',1],['cpost',1],['ware',1],['*',1],['refUra',1],['hospital',1],['hangar',1],['*',2],['factory',2],['refOil',2],['barracks',2],['power',2],['aero',1],['dockyard',1],['factory',3],['barracks',3]];
 // on maps with much water the dockyard comes early
 const AI_SEA=AI_PLAN.filter(q=>q[0]!=='dockyard');AI_SEA.splice(13,0,['dockyard',1]);
 const IC=8;let IG=WORLD/IC; // coarse grid each commander uses to know what it can see
@@ -269,6 +269,8 @@ function avenues(p,A){if(A.ave&&G.t<A.aveT)return A.ave;A.aveT=G.t+35;const hq=G
 function pressure(A){const m={inf:0,light:0,heavy:0,air:0,ship:0};let n=0;for(const h of A.hits){const k=1-(G.t-h.t)/650;for(const a in h.m){m[a]+=h.m[a]*k;n+=h.m[a]*k}}for(const a in m)m[a]=n?m[a]/n:0;m.n=n;return m}
 function aiPlace(p,k){const d=BLDS[k],hq=G.blds.find(b=>b.p===p&&b.k==='hq');if(!hq)return null;const A=p.ai.doc?p.ai:aiInit(p),R=G.R;
   if(k==='grid'||k==='depot'){const t=k==='grid'?dark(p):dry(p);if(!t)return null;const Z=KIND[t.kind].zone;for(let i=0;i<90;i++){const q=R()*6.283,r=Z+2+R()*6,x=Math.round(t.cx+DM.cos(q)*r),y=Math.round(t.cy+DM.sin(q)*r);if(canPlace(k,p,x,y))return[x,y]}return null}
+  if(k==='ware'){ // halfway to the deposit that is farthest from its refinery
+    let b=null,bd=26;for(const n of G.nodes)if(n.amt>0&&knows(p,n)){let d=1e9;for(const r of G.blds)if(r.p===p&&r.d.takes&&r.d.takes.includes(n.k))d=Math.min(d,hyp(r.x-n.x,r.z-n.z));if(d<200&&d>bd&&hyp(n.x-p.bx,n.z-p.bz)<150){bd=d;b=n}}if(b)for(let i=0;i<120;i++){const q=.95-i*.005,x=Math.round((p.bx+(b.x-p.bx)*q)/CS+(R()-.5)*12-d.w/2),y=Math.round((p.bz+(b.z-p.bz)*q)/CS+(R()-.5)*12-d.h/2);if(canPlace(k,p,x,y))return[x,y]}}
   const free=(x,y)=>{if(LOUD[k]&&zoneOf(x+d.w/2,y+d.h/2,7))return false;if(!d.sea)for(let yy=y-1;yy<=y+d.h;yy++)for(let xx=x-1;xx<=x+d.w;xx++)if(G.bg[yy*N+xx])return false;return true};
   if(d.gun&&k!=='samsite'){A.aveT=Math.min(A.aveT,G.t+4);for(const r of avenues(p,A).slice(0,3))for(let i=0;i<90;i++){const side=(i&1?1:-1)*(2.5+R()*(3+i*.09)),dep=(R()-.6)*(5+i*.1),x=Math.round(r.m%N+DM.cos(r.a)*dep-DM.sin(r.a)*side-d.w/2),y=Math.round((r.m/N|0)+DM.sin(r.a)*dep+DM.cos(r.a)*side-d.h/2);if(canPlace(k,p,x,y)&&free(x,y))return[x,y]}}
   if(k==='cpost'){ // forward posts: toward deposits we know but cannot reach, else out along the avenues
