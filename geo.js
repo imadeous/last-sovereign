@@ -14,11 +14,16 @@ const mad=(p,a,s)=>[p[0]+a[0]*s,p[1]+a[1]*s,p[2]+a[2]*s];
 
 // Moving parts. Every movement is one row of a small table on the GPU, so animation costs nothing per frame in script.
 // row: type, pivot xyz | axis xyz, speed | amount, phase, clock (0 game time, 1 the object's own clock), needed upgrade
-// types: 1 turret, 2 spin, 3 rock, 4 slide, 5 loop, 6 leg, 7 wheel
+// types: 1 turret, 2 spin, 3 rock, 4 slide, 5 loop, 7 wheel
+// people: 8 thigh, 9 shin, 10 body, 11 swinging arm, 12 head, 13 both arms with the weapon. Their joints are worked out together in VS_VIRT
 const ANI={n:1,map:new Map(),data:new Float32Array(256*32*4),tex:null,id(r){const k=r.map(v=>Math.round(v*1e3)).join();let i=this.map.get(k);if(i===undefined){i=this.n++;if(i>2047)return 0;this.map.set(k,i);this.data.set(r,i*16);if(this.tex)this.tex.needsUpdate=true}return i}};
 class Build{
   constructor(mach=0){this.parts=[];this.mach=mach;this.an=null;this.need=0;this.ox=0;this.oy=0;this.oz=0;this.ry=0;this.k=1;this.bv=.13;this.bc=.055}
-  on(part,px=0,pz=0){if(part===P_TUR)this.an={t:1,p:[px,0,pz]};else if(part===P_ROT)this.spin('y',px,0,pz,31);else if(part===P_RAD)this.spin('y',px,0,pz,.9);else if(part===P_LL||part===P_LR)this.an={t:6,p:[px,this.hip??.53,pz],a:[0,0,1],amp:part===P_LL?.75:-.75};else this.an=null;return this}
+  on(part,px=0,pz=0){if(part===P_TUR)this.an={t:1,p:[px,0,pz]};else if(part===P_ROT)this.spin('y',px,0,pz,31);else if(part===P_RAD)this.spin('y',px,0,pz,.9);else if(part===P_LL||part===P_LR)this.an=this.limbOf(8,part===P_LL?1:-1);else this.an=null;return this}
+  limbOf(t,side=0,p=[0,0,0]){return{t,p,a:[0,0,1],sp:this.k,amp:side}}
+  shin(){this.an=this.limbOf(9,this.an.amp);return this} // from the knee down
+  arms(){this.an=this.limbOf(13);return this}            // held out in front, kept level when the body leans or lies down
+  swing(p,side){this.an=this.limbOf(11,side,p);return this}
   spin(ax,x,y,z,sp,ph=0){this.an={t:2,p:[x,y,z],a:AX[ax]||ax,sp,ph};return this}      // full turns
   rock(ax,x,y,z,sp,amp,ph=0){this.an={t:3,p:[x,y,z],a:AX[ax]||ax,sp,amp,ph};return this} // back and forth
   slide(d,sp,ph=0){this.an={t:4,p:[0,0,0],a:d,sp,amp:1,ph,sl:1};return this}             // straight, back and forth
@@ -30,8 +35,9 @@ class Build{
   put(t,mat,col,o){if(mat===M_FIX){if(col===GL)mat=M_GLASS;else if(col===CON||col===CON2)mat=M_CONC}
    const k=this.k,cs=Math.cos(this.ry),sn=Math.sin(this.ry),ox=this.ox,oy=this.oy,oz=this.oz;
     const T=v=>[(v[0]*cs-v[2]*sn+ox)*k,(v[1]+oy)*k,(v[0]*sn+v[2]*cs+oz)*k],D=v=>[v[0]*cs-v[2]*sn,v[1],v[0]*sn+v[2]*cs];
-    let id=0;const s=this.an;if(s||this.need){const S=s||{t:0,p:[0,0,0]},P=T(S.p),A=D(S.a||[0,1,0]),m=S.sl?k:1;id=ANI.id([S.t,...(S.sl?[0,0,0]:P),A[0]*m,A[1]*m,A[2]*m,S.sp||0,S.amp||0,S.ph||0,this.mach,this.need])}
-    const q={t,id,lvl:this.need,mat,col:typeof col==='string'?hex(col):col||[.5,.5,.5],part:s?1:0,k,...o(T,D)};
+    const geo=o(T,D);let id=0,s=this.an;if(this.man&&!s){let x=0,y=0,z=0;for(const p of geo.pts){x+=p[0];y+=p[1];z+=p[2]}const n=geo.pts.length*k;x/=n;y/=n;z/=n;
+      s=this.limbOf(this.man===2&&y>1&&(x>.22||x>.15&&Math.abs(z)<.05&&y>1.2)?13:y>1.55&&hyp(x,z)<.26?12:10)}if(s||this.need){const S=s||{t:0,p:[0,0,0]},P=T(S.p),A=D(S.a||[0,1,0]),m=S.sl?k:1;id=ANI.id([S.t,...(S.sl?[0,0,0]:P),A[0]*m,A[1]*m,A[2]*m,S.sp||0,S.amp||0,S.ph||0,this.mach,this.need])}
+    const q={t,id,lvl:this.need,mat,col:typeof col==='string'?hex(col):col||[.5,.5,.5],part:this.an?1:0,k,...geo};
     const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const p of q.pts)for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],p[i]);hi[i]=Math.max(hi[i],p[i])}q.far=!!this.far;q.lo=lo;q.hi=hi;q.size=Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]);this.parts.push(q);return this}
   // box centred on x,z standing on y. o: tx,tz top size factor; sx top shift; fz front width; ry turn; rz tilt; bv rounding
   box(x,y,z,l,h,w,mat,col='#888888',o={}){const fz=o.fz??1,tx=o.tx??1,tz=o.tz??1,s=o.sx||0,r=o.ry||0,q=o.rz||0,cr=Math.cos(r),sr=Math.sin(r),cq=Math.cos(q),sq=Math.sin(q);
@@ -122,24 +128,38 @@ const VS_VIRT=GL0=>GL0+HGT+`in vec3 position;in vec4 iP,iQ,iR;uniform highp samp
 out vec3 vN,vO,vW,vC,vB;out vec4 vE;flat out vec4 vM;out float vG;
 vec3 turn(vec3 p,vec3 k,float a){float c=cos(a),s=sin(a);return p*c+cross(k,p)*s+k*dot(k,p)*(1.-c);}
 vec2 rot(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(p.x*c-p.y*s,p.x*s+p.y*c);}
+// a soldier's joints, in units of the unscaled figure. s: 0 standing, 1 kneeling, 2 prone. am: how hard he runs. x thigh, y knee bend
+vec2 legA(float sd,float am,float ph,float s,float limp){float f=ph+(sd<0.?3.1416:0.),cr=min(s,1.),pr=max(s-1.,0.);
+ vec2 u=vec2(am*(.12+.62*sin(f))+cr*.55,am*(.18+1.25*max(0.,cos(f+.3)))+cr*1.);u=mix(u,sd>0.?vec2(1.5,1.5):vec2(-.08,1.27),cr*(1.-min(am*1.8,1.)));
+ return mix(u,vec2(-1.47,.02),pr)+limp*(sd>0.?vec2(.5,1.1):vec2(.1,.35));}
+float reach(vec2 q){float a=.41*cos(q.x),c=cos(q.x-q.y);return max(a+.09,a+.42*c+.1*max(c,0.));}
 void main(){int vi=int(position.x+.5);vN=vO=vW=vC=vB=vec3(0.);vE=vM=vec4(0.);vG=0.;
  if(vi>=int(iR.y+.5)){gl_Position=vec4(2.,2.,2.,1.);return;} // unused slots in a part-filled cluster
  int pg=int(iR.x+.5);ivec2 at=ivec2((pg&3)*512+vi*2,pg>>2);vec4 A=texelFetch(uGeo,at,0),B=texelFetch(uGeo,at+ivec2(1,0),0);
  uint qn=uint(A.w),qc=uint(B.x),qm=uint(B.y),q1=uint(B.z),q2=uint(B.w); // whole numbers below 2^24, exact in a float
  vec2 o=vec2(float(qn&4095u),float(qn>>12))/4095.*2.-1.;vec3 n=vec3(o.x,1.-abs(o.x)-abs(o.y),o.y);if(n.y<0.)n.xz=(1.-abs(n.zx))*vec2(n.x<0.?-1.:1.,n.z<0.?-1.:1.);n=normalize(n);
- vec3 p=A.xyz;float mat=float(qm&15u);bool turret=false;int id=int(qm>>4);int fl=int(iR.z+.5);
+ vec3 p=A.xyz;float mat=float(qm&15u);bool turret=false;float lie=0.;int id=int(qm>>4);int fl=int(iR.z+.5);
  vC=vec3(float(qc&255u),float((qc>>8)&255u),float(qc>>16))/255.;vE=vec4(float(q1&4095u),float(q2&4095u),float(q1>>12),float(q2>>12))/200.;
  if(id>0){ivec2 q=ivec2((id&63)*4,id>>6);vec4 a0=texelFetch(uAni,q,0),a1=texelFetch(uAni,q+ivec2(1,0),0),a2=texelFetch(uAni,q+ivec2(2,0),0);int t=int(a0.x+.5),nd=int(a2.w+.5);
   if(nd>0&&((int(iR.w+.5)>>((nd>>2)*2))&3)<(nd&3)){gl_Position=vec4(2.,2.,2.,1.);return;} // this upgrade is not built yet
   float ck=(a2.z>.5?iQ.z:uT)*a1.w+a2.y;
   turret=t==1;if(t==1){if((fl&16)==0&&abs(iQ.y)<50.){p.xz=rot(p.xz-a0.yw,iQ.y)+a0.yw;n.xz=rot(n.xz,iQ.y);}}
   else if(t==4)p+=a1.xyz*sin(ck);else if(t==5)p+=a1.xyz*(fract(ck)-.5);
-  else if(t>0){float a=t==2?ck:t==3?a2.x*sin(ck):t==6?((fl&1)==0&&iQ.z>0.?a2.x*sin(iQ.z):0.):-iQ.z/a2.x;p=turn(p-a0.yzw,a1.xyz,a)+a0.yzw;n=turn(n,a1.xyz,a);}}
+  else if(t>=8){bool dead=(fl&16)==16;float k=a1.w,sd=a2.x,s=dead?0.:clamp(iQ.y,0.,2.),am=dead?0.:floor(max(iQ.z,0.)/8.)/15.,ph=dead?0.:mod(iQ.z,8.),limp=dead?min(abs(iQ.y)/1.5,1.)*(iQ.y>0.?1.:.3):0.;
+   float cr=min(s,1.),pr=max(s-1.,0.);lie=pr;vec2 L=legA(1.,am,ph,s,0.),R=legA(-1.,am,ph,s,0.),H0=vec2(0.,.93),H=vec2(-.28*pr,max(max(reach(L),reach(R)),.17)+am*(1.-pr)*.05*abs(sin(ph+.6)));vec3 q=p/k;
+   if(t<10){vec2 A=legA(sd,am,ph,s,limp),K0=vec2(.05,.52);float f=.5+.5*sin(ph+(sd<0.?3.1416:0.));
+    if(t==9){q.xy=rot(q.xy-K0,A.x-A.y);n.xy=rot(n.xy,A.x-A.y);float b=sd*am*pr*2.1*f;q.z-=sd*.135;q.xz=rot(q.xz,b);n.xz=rot(n.xz,b);q.z+=sd*.135;q.xy+=rot(K0-H0,A.x);}else{q.xy=rot(q.xy-H0,A.x);n.xy=rot(n.xy,A.x);}
+    float y=-sd*pr*(.14+am*1.15*f);q.z-=sd*.12;q.xz=rot(q.xz,y);n.xz=rot(n.xz,y);q.z+=sd*.12;q.xy+=H;}
+   else{float lean=mix(am*(.16+.32*cr)+cr*(1.-min(am*1.8,1.))*.1,1.27,pr),a=0.;vec2 J=vec2(0.,1.42);
+    if(t==11){J=a0.yz/k;a=-sd*am*.75*sin(ph)*(1.-pr)+2.7*pr;}else if(t==12){J.y=1.52;a=lean*.88;}else if(t==13){a=lean-.24*am*(1.-cr);q.x+=.1*am*pr*sin(ph);}
+    q.xy=rot(q.xy-J,a)+J;n.xy=rot(n.xy,a);float w=(.13-.05*pr)*am*sin(ph);q.xz=rot(q.xz,w);n.xz=rot(n.xz,w);q.xy=rot(q.xy-H0,-lean)+H;n.xy=rot(n.xy,-lean);}
+   p=q*k;}
+  else if(t>0){float a=t==2?ck:t==3?a2.x*sin(ck):-iQ.z/a2.x;p=turn(p-a0.yzw,a1.xyz,a)+a0.yzw;n=turn(n,a1.xyz,a);}}
  if(mat==8.){float h=max(p.y-.45,0.);p.x+=(sin(uT*1.25+iP.x*.31+p.z*1.4)+.5*sin(uT*2.9+iP.z*.7+p.y*2.))*.026*h;p.z+=sin(uT*1.6+iP.z*.27+p.x*1.7)*.02*h;} // leaves move in the wind
  if((fl&16)==0&&abs(iQ.y)>50.&&(iQ.y>50.)==turret){gl_Position=vec4(2.,2.,2.,1.);return;} // a wreck without its turret, or the turret alone
  if((fl&1)==1){p.zy=rot(p.zy,iQ.z);n.zy=rot(n.zy,iQ.z);}if((fl&16)==16){p.xy=rot(p.xy,iQ.y);n.xy=rot(n.xy,iQ.y);}
  vO=A.xyz;p.y-=(1.-iQ.w)*7.;p.xz=rot(p.xz,iP.w);n.xz=rot(n.xz,iP.w);float hb=hgt(iP.xz);vG=p.y;
- if((fl&64)==64||(fl&14)==0)p.y+=clamp(dot(p.xz,vec2(hgt(iP.xz+vec2(1.,0.))-hgt(iP.xz-vec2(1.,0.)),hgt(iP.xz+vec2(0.,1.))-hgt(iP.xz-vec2(0.,1.)))*.5),-1.5,1.5); // vehicles lean with the slope
+ if((fl&64)==64||(fl&14)==0||lie>0.)p.y+=((fl&8)==8?lie:1.)*clamp(dot(p.xz,vec2(hgt(iP.xz+vec2(1.,0.))-hgt(iP.xz-vec2(1.,0.)),hgt(iP.xz+vec2(0.,1.))-hgt(iP.xz-vec2(0.,1.)))*.5),-1.5,1.5); // vehicles lean with the slope
  p+=vec3(iP.x,iP.y+hb,iP.z);if((fl&32)==32&&A.y<.03&&iQ.w>.99)p.y=hgt(p.xz)-.06; // foundations reach down to the ground
  float g=(fl&2)==2?hb:iP.y+hb;bool sh=uShadow>.5;
  if(sh){float h=max(p.y-g,0.);p.xz-=vec2(${SUN[0]},${SUN[2]})/${SUN[1]}*h;p.y=max(hgt(p.xz)+((fl&38)==0?iP.y:0.),-.42)+.05;}

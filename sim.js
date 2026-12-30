@@ -184,7 +184,7 @@ const has=(p,k)=>!k||(p.cnt[k]||0)>0;
 
 /* ---------- units ---------- */
 function mkUnit(k,p,x,z){const d=UNITS[k],t=p.A.trait,h=p.tech[d.cat],m=s=>(t.cat===d.cat&&t.stat===s?t.m:1)*(s==='hp'?1+.18*h[1]:s==='dmg'?1+.15*h[0]:s==='sp'?1+.1*h[2]:s==='rng'?1+.04*h[0]:1);
-  const u={id:G.id++,k,d,p,x,z,px:x,pz:z,a:0,pa:0,ta:0,pta:0,y:0,hp:d.hp*m('hp'),max:d.hp*m('hp'),sp:d.sp*m('sp'),dmg:(d.dmg||0)*m('dmg'),rng:(d.rng||0)*m('rng'),arm:d.arm,cd:0,o:{t:'idle'},tg:null,stuck:0,xp:0,rank:0,moving:0,drop:0,landT:-9,val:0,hov:0,back2:null,sw:undefined,bt:null,pace:0,claim:0,perch:0,gb:null,gbT:0,fx:0,fz:0,cvT:0,duck:0,st:'normal',fm:'',fp:0,hb:null,life:0,drT:0,scout:0,run:0,fixer:0,aid:null,aidT:0,adrift:0,para:0,team:0,wake:0,px0:x,pz0:z,jam:0,ws:0,avA:0,avK:1,sq:0,jx:0,jz:0,
+  const u={id:G.id++,k,d,p,x,z,px:x,pz:z,a:0,pa:0,ta:0,pta:0,y:0,hp:d.hp*m('hp'),max:d.hp*m('hp'),sp:d.sp*m('sp'),dmg:(d.dmg||0)*m('dmg'),rng:(d.rng||0)*m('rng'),arm:d.arm,cd:0,o:{t:'idle'},tg:null,stuck:0,xp:0,rank:0,moving:0,drop:0,landT:-9,val:0,hov:0,back2:null,sw:undefined,bt:null,pace:0,claim:0,perch:0,gb:null,gbT:0,fx:0,fz:0,cvT:0,st:'normal',fm:'',fp:0,hb:null,life:0,drT:0,scout:0,run:0,fixer:0,aid:null,aidT:0,adrift:0,para:0,team:0,wake:0,pose:0,pm:'auto',psT:0,stl:0,gait:0,wk:(G.id*1.7)%6.283,pz2:0,px0:x,pz0:z,jam:0,ws:0,avA:0,avK:1,sq:0,jx:0,jz:0,
     load:0,res:null,job:null,want:null,ref:null,back:0,wt:0,cargo:null,ammo:0,fly:0,home:null,pad:0,ext:0,rl:0,bank:0,los:undefined,noway:0,vx:0,vz:0,lx:undefined,lz:undefined,ax:undefined,az:undefined,shotT:-99,hitT:-99,dead:0,boarded:0,py:0,
     isB:0,isN:0,gone:0,w:0,h:0,rx:x,rz:z,ix:0,ry:0,gy:undefined,rb:0,odo:0,show:false};
   if(d.carry)u.cargo=[];if(d.plane){u.ammo=d.ammo;u.fly=0}else if(d.mv===3)u.y=d.alt;
@@ -230,7 +230,17 @@ function coverFrom(u,x,z,R=4,taken){const c=cellOf(u.x,u.z),X=c%N,Y=c/N|0;let b=
 function orderCover(us,b){const T=new Set();let ex=0,ez=0,bd=70;for(const e of G.units)if(e.p!==b.p&&e.d.dmg&&(!b.p.human||G.vis[cellOf(e.x,e.z)]===2)){const d=hyp(e.x-b.x,e.z-b.z);if(d<bd){bd=d;ex=e.x;ez=e.z}}
   if(bd===70){const dx=b.x-b.p.bx,dz=b.z-b.p.bz,l=hyp(dx,dz)||1;ex=b.x+dx/l*60;ez=b.z+dz/l*60}
   for(const u of us.sort((p,q)=>hyp(p.x-b.x,p.z-b.z)-hyp(q.x-b.x,q.z-b.z))){const c=coverFrom({x:b.x,z:b.z,p:b.p},ex,ez,2+Math.ceil(us.length*.7),T);if(c<0){orderMove([u],b.x,b.z);continue}T.add(c);u.o={t:'move',x:cx(c),z:cz(c),key:'c'+c,gx:cx(c),gz:cz(c),gr:.6};u.tg=null;u.los=undefined;u.stuck=0;u.pace=0;u.job=null;u.cvT=G.t+30}}
-function hurt(e,amt,by){if(e.gone||e.dead||e.hp<=0)return;if(e.town)harm(e,by,amt);else if(by&&by.p&&by.p!==e.p&&shielded(e)&&aimedAt(by,e))by.p.guilt=Math.min(160,(by.p.guilt||0)+amt*.06);if(e.arm==='inf'){const c=cellOf(e.x,e.z),b=G.bg[c];amt*=b&&b.k==='trench'?.5:shield(e,by)||(G.cv[c]?.75:1);if(by&&by.x!==undefined){e.fx=by.x;e.fz=by.z}}e.hp-=amt;e.hitT=G.t;
+// kneel or lie down. The player can fix a posture; on Auto soldiers decide for themselves
+function posture(u,dt){const d=u.d,c=cellOf(u.x,u.z);u.stl=u.moving?0:u.stl+dt;let w=0;
+  if(u.para||u.adrift)w=0;else if(d.mv===2&&G.T[c]===1&&!G.gp[c])w=2; // swimming
+  else if(u.pm!=='auto')w=u.pm==='stand'?0:u.pm==='prone'&&d.dmg?2:1;
+  else if(u.stl>.45){const b=G.bg[c],near=alive(u.tg)?edist(u,u.tg):99,hot=G.t-u.hitT<5,act=near<=u.rng||G.t-u.shotT<2.5;
+    if(b&&b.k==='trench')w=0;else if((u.o.t==='aid'||u.o.t==='fix')&&u.o.e)w=1;else if(G.wc[c])w=1;
+    else if(!d.dmg)w=hot?1:0;else if(act||hot)w=near<6||near<99&&isAir(u.tg)||u.k==='rock'||u.k==='gren'||u.st==='guer'?1:hot||u.k==='snipe'||u.k==='mgun'||u.st==='hold'?2:1;
+    else w=u.st==='hold'||u.stl>4&&u.o.t==='guard'?1:0}
+  if(w!==u.pose&&(!w||u.pm!=='auto'||G.t>u.psT)){u.pose=w;u.psT=G.t+1.6}}
+const LOW=[1,.85,.7]; // a smaller target is hit less. Cover counts instead when it is better
+function hurt(e,amt,by){if(e.gone||e.dead||e.hp<=0)return;if(e.town)harm(e,by,amt);else if(by&&by.p&&by.p!==e.p&&shielded(e)&&aimedAt(by,e))by.p.guilt=Math.min(160,(by.p.guilt||0)+amt*.06);if(e.arm==='inf'){const c=cellOf(e.x,e.z),b=G.bg[c];amt*=Math.min(b&&b.k==='trench'?.5:shield(e,by)||(G.cv[c]?.75:1),LOW[e.pose||0]);if(by&&by.x!==undefined){e.fx=by.x;e.fz=by.z}}e.hp-=amt;e.hitT=G.t;
   const p=e.p;if(p&&by&&by.p!==p){if(e.isB||e.d.haul){if(G.t-p.alertT>14){p.alertT=G.t;say(p,e.isB?(e.d.civ?'Our people are under attack':'Our base is under attack'):'Haulers under attack',e.x,e.z,'warn')}p.alert={x:e.x,z:e.z,t:G.t}}
     e.hb=by;if(!e.isB&&!e.d.haul&&e.o.t==='idle'&&!quiet(e)&&!e.tg&&by.hp>0&&canHit(e,by))e.tg=by}
   if(e.hp<=0)e.isB?killB(e,by):kill(e,by);}
@@ -354,7 +364,7 @@ function steer(u,dx,dz,s,dd){const d=u.d,air=d.mv===3,look=(d.arm==='ship'?6:1.4
     if(gap<best){best=gap;const side=o.moving&&Math.abs(l)<w*.7?-1:l>0?-1:l<0?1:u.id&1?1:-1;ang=side*Math.min(1.15,Math.atan2(w-l*-side,Math.max(gap+d.hl*.5,.8)))}}
   if(ang&&!air){const p=d.hl+1.4,free=t=>{const C=Math.cos(t),S=Math.sin(t);return passable(d.mv,cellOf(clamp(u.x+(dx*C-dz*S)*p,1,WORLD-1),clamp(u.z+(dx*S+dz*C)*p,1,WORLD-1)))};if(!free(ang)){if(free(-ang))ang=-ang;else{ang=0;k=Math.min(k,.5)}}}
   u.avA=ang;u.avK=k}
-function go(u,g,dt){let[dx,dz,dd]=heading(u,g);u.moving=1;let s=u.sp;
+function go(u,g,dt){let[dx,dz,dd]=heading(u,g);u.moving=1;let s=u.sp;if(u.arm==='inf'&&u.pm!=='auto'&&u.pose)s*=u.pose===2&&!(G.T[cellOf(u.x,u.z)]===1)?.35:u.pose===1?.65:1;
   const pc=u.o.t==='form'?u.fp:u.pace;if(pc&&s>pc)s=pc;
   if((G.tick+u.id)%(G.units.length>500?5:3)===0)steer(u,dx,dz,s,dd);if(u.avA){const C=Math.cos(u.avA),S=Math.sin(u.avA),x=dx*C-dz*S;dz=dx*S+dz*C;dx=x}u.ws=s;s*=u.sq>.4?1:u.avK;
   const want=Math.atan2(dz,dx),turn=u.arm==='inf'?14:u.arm==='ship'?1.6:4.5,da=angd(u.a,want);u.a+=clamp(da,-turn*dt,turn*dt);
@@ -392,8 +402,8 @@ function acquire(u,r){let best=null,bs=-1;const w=DMG[u.d.wh||u.d.w];
   if(best)return best;
   if(u.d.hit.includes('g')){let bd=r;for(const b of G.mil){if(b.gone||b.p===u.p||Math.abs(b.x-u.x)>r+6||Math.abs(b.z-u.z)>r+6)continue;const d=edist(u,b)-(b.d.gun?6:0);if(d<bd&&edist(u,b)<=r&&!(u.d.min&&d<u.d.min)){bd=d;best=b}}}
   return best;}
-function fire(u,e,isB){const d=u.d,w=d.wh||d.w,dmg=(isB?d.dmg*(1+.25*(u.lvl-1)):u.dmg*(hAt(u.x,u.z)-hAt(e.x,e.z)>1.3&&u.d.mv!==3&&!isAir(e)?1.15:1)*(u.st==='push'&&!d.tur&&(u.o.t==='amove'||u.o.t==='form'&&!u.o.F.done)?.65:1)),n=d.twin?2:1,h=isB?2.2:u.d.mv===3?u.y:u.perch?4.6:u.arm==='inf'?1.2:u.arm==='ship'?1.8:1.5,ta=isB||d.tur?u.ta:u.a,len=isB?1.4:d.r*(d.tur?1.5:1);
-  u.shotT=G.t;const ex=e.x,ez=e.z,ey=(e.y||0)+(e.isB?1:.7);
+function fire(u,e,isB){const d=u.d,w=d.wh||d.w,dmg=(isB?d.dmg*(1+.25*(u.lvl-1)):u.dmg*(hAt(u.x,u.z)-hAt(e.x,e.z)>1.3&&u.d.mv!==3&&!isAir(e)?1.15:1)*(u.st==='push'&&!d.tur&&(u.o.t==='amove'||u.o.t==='form'&&!u.o.F.done)?.65:1)),n=d.twin?2:1,h=isB?2.2:u.d.mv===3?u.y:u.perch?4.6:u.arm==='inf'?[1.2,.9,.36][u.pose]:u.arm==='ship'?1.8:1.5,ta=isB||d.tur?u.ta:u.a,len=isB?1.4:d.r*(d.tur?1.5:1);
+  u.shotT=G.t;const ex=e.x,ez=e.z,ey=(e.y||0)+(e.isB?1:e.pose===2?.25:.7);
   for(let i=0;i<n;i++){const o=n>1?(i-.5)*.9:0,x=u.x+Math.cos(ta)*len-Math.sin(ta)*o,z=u.z+Math.sin(ta)*len+Math.cos(ta)*o;
     if(w==='mg'||w==='snipe'||w==='flak'){emit('trace',{x,y:h,z,tx:ex+(G.R()-.5)*.8,ty:ey,tz:ez+(G.R()-.5)*.8,k:w});hurt(e,dmg*DMG[w][e.arm]*(.85+G.R()*.3),u)}
     else{const dist=hyp(ex-x,ez-z),sp=w==='rocket'?24:d.arc?20:d.plane?9:42;emit('muzzle',{x,y:h,z,a:ta,k:w});
@@ -530,7 +540,7 @@ function step(){if(!G)return;const dt=DT;G.t+=dt;G.tick++;G.fb=3;
   for(const p of G.players)if(!p.dead){const off=(p.offT||0)>G.t;const rest=Math.max(0,p.use-p.wind),on=Math.min(rest,p.grid),use=(on*.35+rest-on)*dt;p.em=1-Math.min(.4,Math.max(0,p.wind-p.use)*.07);p.boost=p.grid>rest&&!p.low?1+Math.min(.2,.08*p.cnt.power)+(p.indep?.15:0):1;if(p.cnt.hq){const k=p.rate.hq;p.res.met+=dt*k;p.res.oil+=dt*.8*k}
     if(pool(p,'E')>use)take(p,'oil','ura',use);const low=(pool(p,'E')<2&&rest>0)||off;if(low&&!p.low)say(p,off?'Energy grid sabotaged':'Energy is out. Production and defenses are failing',null,null,'warn');p.low=low;produce(p,dt);upTick(p,dt);
     if(!p.human&&(G.tick+p.i*4)%15===0)ai(p)}
-  formStep(dt);for(let i=0;i<U.length;i++)if(!U[i].dead)think(U[i],dt);
+  formStep(dt);for(let i=0;i<U.length;i++){const u=U[i];if(u.dead)continue;think(u,dt);if(u.arm==="inf")posture(u,dt)}
   for(let i=0;i<U.length;i++)if(!U[i].dead)physics(U[i],dt);
   stepShots(dt);defenses(dt);
   if(G.tick%4===0)townTick(dt*4);if(G.tick%15===0)civTick(1);if(G.tick%6===0)fogTick();
