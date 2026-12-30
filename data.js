@@ -65,7 +65,7 @@ const UNITS = {
 
   pilot: {n:'Pilot',            cat:'inf',m:40, e:8, t:9,  hp:60, sp:5,  r:.4, vis:8, req:'hangar',d:'Flies your manned aircraft. Can also slip into an enemy hangar or aerodrome and steal one.'},
   sailor:{n:'Sailor',           cat:'inf',m:28, e:4, t:6,  hp:75, sp:4.6,r:.42,rng:10,dmg:7,cd:.5,w:'mg',hit:'ga',vis:9,mv:2,heal:'ship',req:'dockyard',d:'Crews your ships. Swims, repairs nearby ships and can hold offshore farms.'},
-  crew:  {n:'Boat crew',        cat:'inf',m:26, e:4, t:6,  hp:80, sp:5.6,r:.42,vis:9,mv:2,heal:'inf',req:'dockyard',d:'Crews patrol boats. Fast swimmer who heals infantry on land and water.'},
+  crew:  {n:'Boat crew',        cat:'inf',m:26, e:4, t:6,  hp:80, sp:5.6,r:.42,vis:9,mv:2,heal:'inf',req:'dockyard',d:'Crews patrol and rescue boats. Fast swimmer who heals infantry on land and water.'},
 
   ltruck:{n:'Light truck',      cat:'veh',m:45, e:8, t:7,  hp:170,sp:9,  r:.95,vis:6, arm:'light',haul:60, d:'Fast hauler. Carries 60.'},
   htruck:{n:'Heavy truck',      cat:'veh',m:110,e:18,t:13, hp:380,sp:6.8,r:1.25,vis:6,arm:'light',haul:180,d:'Slow hauler. Carries 180.'},
@@ -86,7 +86,7 @@ const UNITS = {
   lheli: {n:'Light MG helicopter',cat:'air',bld:'hangar',m:95,e:30,t:11,hp:200,sp:14,r:1.2,rng:13,dmg:8,cd:.12,w:'mg',hit:'ga',vis:12,arm:'air',mv:3,alt:6.5,d:'Fast and cheap. Hunts infantry and other helicopters.'},
   heli:  {n:'Attack helicopter',cat:'air',bld:'hangar',m:190,e:70,t:18,hp:330,sp:12,r:1.4,rng:16,dmg:38,cd:1,w:'rocket',hit:'ga',vis:12,arm:'air',mv:3,alt:7.5,d:'Hovers and hunts armor.'},
   hheli: {n:'Heavy attack helicopter',cat:'air',bld:'hangar',m:310,e:110,t:26,hp:620,sp:10,r:1.6,rng:18,dmg:46,cd:.75,w:'rocket',hit:'ga',vis:12,arm:'air',mv:3,alt:7.5,req:'data',d:'Armored, with twice the missiles.'},
-  rescue:{n:'Rescue helicopter',cat:'air',bld:'hangar',m:90,e:30,t:11,hp:300,sp:13,r:1.4,vis:12,arm:'air',mv:3,alt:6.5,heal:'inf',carry:6,d:'Picks up shipwrecked sailors and downed airmen by itself and flies them home. Heals infantry below it and carries 6.'},
+  rescue:{n:'Rescue helicopter',cat:'air',bld:'hangar',m:90,e:30,t:11,hp:300,sp:13,r:1.4,vis:12,arm:'air',mv:3,alt:6.5,heal:'inf',carry:8,sar:1,d:'Goes for shipwrecked sailors and downed airmen by itself. Takes a free medic and two special operatives along if they are near. Carries 8.'},
   theli: {n:'Transport helicopter',cat:'air',bld:'hangar',m:110,e:36,t:12,hp:380,sp:13,r:1.4,vis:10,arm:'air',mv:3,alt:6.5,carry:12,d:'Lands 12 infantry anywhere, or drops them by parachute.'},
   cheli: {n:'Heavy transport helicopter',cat:'air',bld:'hangar',m:200,e:70,t:18,hp:650,sp:10,r:1.9,vis:10,arm:'air',mv:3,alt:7.5,carry:24,lift:1,req:'data',d:'Lifts vehicles: up to 4, or 24 infantry.'},
   tplane:{n:'Transport plane',cat:'air',bld:'aero',m:240,e:90,t:20,hp:620,sp:15,r:2.6,vis:11,arm:'air',mv:3,alt:13,orbit:17,carry:20,d:'Drops 20 infantry by parachute anywhere. Troops board at an aerodrome.'},
@@ -98,11 +98,12 @@ const UNITS = {
   sbomb: {n:'Stealth bomber',   cat:'air',bld:'aero',m:520,e:210,t:42,hp:420,sp:19,r:2.6,rng:4,dmg:270,cd:.2,w:'he',hit:'g',vis:12,arm:'air',mv:3,alt:15,plane:1,ammo:8,spl:5,stealth:1,req:'data',d:'Almost invisible until its bombs fall.'},
 
   patrol:{n:'Patrol boat',      cat:'nav',m:70, e:18,t:9,  hp:260, sp:10,r:1.2,rng:14,dmg:11,cd:.2,w:'mg',   hit:'ga',vis:12,arm:'ship',mv:1,tur:1,d:'Fast RHIB for raids and scouting.'},
+  rboat: {n:'Rescue boat',      cat:'nav',m:60, e:14,t:8,  hp:300, sp:11,r:1.3,vis:13,arm:'ship',mv:1,heal:'inf',carry:10,sar:1,d:'Unarmed. Pulls people out of the water by itself and fetches airmen near the shore, with a medic and special operatives if they are near.'},
   cutter:{n:'Cutter',           cat:'nav',m:180,e:40,t:17, hp:750, sp:7.4,r:2,rng:18,dmg:24,cd:.3,w:'flak',  hit:'ga',vis:14,arm:'ship',mv:1,tur:1,d:'Escort ship. Strong against aircraft.'},
   destro:{n:'Stealth destroyer',cat:'nav',m:380,e:95,t:32, hp:1500,sp:5.4,r:2.7,rng:38,dmg:115,cd:3.4,w:'he',hit:'g',vis:15,arm:'ship',mv:1,tur:1,spl:3.5,arc:1,req:'data',d:'Shells targets far inland.'},
 };
 // who has to be aboard before it can leave: boats a boat crew, ships sailors, manned aircraft pilots. Drones fly themselves
-const CREW={patrol:['crew',1],cutter:['sailor',2],destro:['sailor',4],lheli:['pilot',1],heli:['pilot',1],hheli:['pilot',2],rescue:['pilot',1],theli:['pilot',1],cheli:['pilot',2],tplane:['pilot',2],inter:['pilot',1],fight:['pilot',1],hfight:['pilot',1],gunship:['pilot',2],bomber:['pilot',2],sbomb:['pilot',2]};
+const CREW={patrol:['crew',1],rboat:['crew',1],cutter:['sailor',2],destro:['sailor',4],lheli:['pilot',1],heli:['pilot',1],hheli:['pilot',2],rescue:['pilot',1],theli:['pilot',1],cheli:['pilot',2],tplane:['pilot',2],inter:['pilot',1],fight:['pilot',1],hfight:['pilot',1],gunship:['pilot',2],bomber:['pilot',2],sbomb:['pilot',2]};
 const crewWord=(k,n)=>k==='crew'?(n>1?n+' boat crews':'a boat crew'):(n>1?n:'a')+' '+k+(n>1?'s':'');
 for (const k in CREW) { UNITS[k].crew=CREW[k]; UNITS[k].d+=' Needs '+crewWord(...CREW[k])+'.'; }
 for (const k in UNITS) { const u=UNITS[k]; u.k=k; u.e=Math.round(u.e*1.7); u.sp=+(u.sp*(u.mv===3?1.25:1.2)).toFixed(2); u.arm=u.arm||'inf'; u.mv=u.mv||0; u.bld=u.bld||{inf:'barracks',veh:'factory',nav:'dockyard'}[u.cat]; }
@@ -179,5 +180,5 @@ const TECHD=['+15% damage and a little range per level','+18% health per level',
 const techCost=(c,l)=>({m:Math.round(TECH[c].m*(1+l*1.1)),e:Math.round(TECH[c].e*(1+l*1.1)),t:26+l*20});
 
 // Same fields in the same order for every unit and building: big battles run about twice as fast this way.
-{const F='k n cat bld tab m e t hp sp r rng min dmg cd w wh h hit vis req d arm mv alt tur twin arc spl heal stealth c4 haul carry lift orbit scr plane ammo use cap civ takes makes pads sea wall gun gen bar soft cov gate tiny crew'.split(' ');
+{const F='k n cat bld tab m e t hp sp r rng min dmg cd w wh h hit vis req d arm mv alt tur twin arc spl heal stealth c4 haul carry lift orbit scr plane ammo use cap civ takes makes pads sea wall gun gen bar soft cov gate tiny crew sar'.split(' ');
  for(const S of[UNITS,BLDS])for(const k in S){const o={};for(const f of F)o[f]=S[k][f];S[k]=o}}

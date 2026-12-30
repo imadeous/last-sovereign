@@ -14,11 +14,11 @@ const mad=(p,a,s)=>[p[0]+a[0]*s,p[1]+a[1]*s,p[2]+a[2]*s];
 
 // Moving parts. Every movement is one row of a small table on the GPU, so animation costs nothing per frame in script.
 // row: type, pivot xyz | axis xyz, speed | amount, phase, clock (0 game time, 1 the object's own clock), needed upgrade
-// types: 1 turret, 2 spin, 3 rock, 4 slide, 5 loop, 7 wheel
+// types: 1 turret, 2 spin, 3 rock, 4 slide, 5 loop, 7 wheel, 14 barrel in a turret (amount = how far it runs back, phase = 0 every shot, 1 or 2 every other shot)
 // people: 8 thigh, 9 shin, 10 body, 11 swinging arm, 12 head, 13 both arms with the weapon. Their joints are worked out together in VS_VIRT
 const ANI={n:1,map:new Map(),data:new Float32Array(256*32*4),tex:null,id(r){const k=r.map(v=>Math.round(v*1e3)).join();let i=this.map.get(k);if(i===undefined){i=this.n++;if(i>2047)return 0;this.map.set(k,i);this.data.set(r,i*16);if(this.tex)this.tex.needsUpdate=true}return i}};
 class Build{
-  constructor(mach=0){this.parts=[];this.mach=mach;this.an=null;this.need=0;this.ox=0;this.oy=0;this.oz=0;this.ry=0;this.k=1;this.bv=.13;this.bc=.055}
+  constructor(mach=0){this.parts=[];this.mach=mach;this.an=null;this.need=0;this.ox=0;this.oy=0;this.oz=0;this.ry=0;this.k=1;this.kk=null;this.bv=.13;this.bc=.055}
   on(part,px=0,pz=0){if(part===P_TUR)this.an={t:1,p:[px,0,pz]};else if(part===P_ROT)this.spin('y',px,0,pz,31);else if(part===P_RAD)this.spin('y',px,0,pz,.9);else if(part===P_LL||part===P_LR)this.an=this.limbOf(8,part===P_LL?1:-1);else this.an=null;return this}
   limbOf(t,side=0,p=[0,0,0]){return{t,p,a:[0,0,1],sp:this.k,amp:side}}
   shin(){this.an=this.limbOf(9,this.an.amp);return this} // from the knee down
@@ -30,12 +30,13 @@ class Build{
   loop(d,sp,ph=0){this.an={t:5,p:[0,0,0],a:d,sp,amp:1,ph,sl:1};return this}              // conveyor
   roll(x,y,z,r){this.an={t:7,p:[x,y,z],a:[0,0,1],amp:r*this.k};return this}               // wheel turned by distance
   off(){this.an=null;return this}
+  kick(d,side=0,dir=[-1,0,0]){this.kk=d?[d,side,dir]:null;return this}                      // parts of a turret that run back when it fires
   lv(n,kind=0){this.need=n?kind*4+n:0;return this}  // only drawn from this upgrade level. kind: 0 armor or building, 1 weapon, 2 engine
   at(x,y,z,ry=0){this.ox=x;this.oy=y;this.oz=z;this.ry=ry;return this}
   put(t,mat,col,o){if(mat===M_FIX){if(col===GL)mat=M_GLASS;else if(col===CON||col===CON2)mat=M_CONC}
    const k=this.k,cs=Math.cos(this.ry),sn=Math.sin(this.ry),ox=this.ox,oy=this.oy,oz=this.oz;
     const T=v=>[(v[0]*cs-v[2]*sn+ox)*k,(v[1]+oy)*k,(v[0]*sn+v[2]*cs+oz)*k],D=v=>[v[0]*cs-v[2]*sn,v[1],v[0]*sn+v[2]*cs];
-    const geo=o(T,D);let id=0,s=this.an;if(this.man&&!s){let x=0,y=0,z=0;for(const p of geo.pts){x+=p[0];y+=p[1];z+=p[2]}const n=geo.pts.length*k;x/=n;y/=n;z/=n;
+    const geo=o(T,D);let id=0,s=this.an;if(this.kk&&s&&s.t===1)s={t:14,p:s.p,a:this.kk[2],amp:this.kk[0]*k,ph:this.kk[1]};if(this.man&&!s){let x=0,y=0,z=0;for(const p of geo.pts){x+=p[0];y+=p[1];z+=p[2]}const n=geo.pts.length*k;x/=n;y/=n;z/=n;
       s=this.limbOf(this.man===2&&y>1&&(x>.22||x>.15&&Math.abs(z)<.05&&y>1.2)?13:y>1.55&&hyp(x,z)<.26?12:10)}if(s||this.need){const S=s||{t:0,p:[0,0,0]},P=T(S.p),A=D(S.a||[0,1,0]),m=S.sl?k:1;id=ANI.id([S.t,...(S.sl?[0,0,0]:P),A[0]*m,A[1]*m,A[2]*m,S.sp||0,S.amp||0,S.ph||0,this.mach,this.need])}
     const q={t,id,lvl:this.need,mat,col:typeof col==='string'?hex(col):col||[.5,.5,.5],part:this.an?1:0,k,...geo};
     const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const p of q.pts)for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],p[i]);hi[i]=Math.max(hi[i],p[i])}q.far=!!this.far;q.lo=lo;q.hi=hi;q.size=Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]);this.parts.push(q);return this}
@@ -53,6 +54,8 @@ class Build{
   prof(xb0,xb1,xt0,xt1,y0,y1,wb,wt,mat,col='#888888',o={}){const f=o.fw??1,z=o.z||0,P=[];for(let n=0;n<8;n++){const i=n&1,j=n>>1&1,k=(n>>2&1)-.5;P.push([j?(i?xt1:xt0):(i?xb1:xb0),j?y1:y0,z+k*(j?wt:wb)*(i?f:1)])}return this.hexa(P,mat,col,o)}
   // smooth body along x through cross sections [x, centre y, half height, half width]. sq above 2 makes it boxier
   loft(S,mat,col='#888888',o={}){S=[...S].sort((a,b)=>a[0]-b[0]);return this.put(3,mat,col,(T,D)=>{const pts=[];let m=0;for(const s of S){m=Math.max(m,s[2],s[3]);for(const a of[-1,1])for(const b of[-1,1])pts.push(T([s[0],s[1]+a*s[2],(o.z||0)+b*s[3]]))}return{pts,S,T,R:m*this.k,sq:o.sq||2.3,z:o.z||0}})}
+  // sewn cloth dome: n panels that belly out between their seams. t runs from the vent (0) to the skirt (1). g(i) picks panels, off lifts it off the cloth
+  dome(y,R,H,n,t0,t1,mat,col,o={}){return this.put(4,mat,col,T=>{const pts=[];for(const a of[-1,1])for(const b of[0,1])for(const d of[-1,1])pts.push(T([a*R,y+(b?H:-.2*H),d*R]));return{pts,bot:1,y,R,H,n,t0,t1,g:o.g||(()=>1),off:o.off||0,one:!!o.one,T}})}
   // rounded lump centred on x,y,z. o: rough surface noise, rock = faceted, sq = squareness (2 ball, 4 pillow), floor = flat underside
   blob(x,y,z,l,h,w,mat,col='#888888',o={}){return this.put(2,mat,col,(T,D)=>{const k=this.k,c=T([x,y,z]),R=[l*k/2,h*k/2,w*k/2],X=D([1,0,0]),Z=D([0,0,1]),pts=[];for(const a of[-1,1])for(const b of[-1,1])for(const d of[-1,1])pts.push(mad(mad([c[0],c[1]+b*R[1],c[2]],X,a*R[0]),Z,d*R[2]));
       const sd=(x*7.3+y*3.1+z*5.7+l*11)%50;let pl=null;if(o.rock){pl=[];const q=rng(sd*977+1|0);for(let i=0;i<13;i++){const v=vnrm([q()-.5,q()*.9-.3,q()-.5]);pl.push([...v,.62+q()*.36])}}return{pts,c,R,X,Z,sd,rough:o.rough||0,pl,sq:o.sq||2,floor:o.floor}})}
@@ -63,9 +66,12 @@ const arc=(b,e)=>b*(1-Math.cos(Math.PI/8))<=e?1:b*(1-Math.cos(Math.PI/16))<=e?2:
 const grid=(r,e)=>{for(const n of[2,3,4,6,8])if(r*(1-Math.cos(Math.PI/4/n))<=e)return n;return 10};
 const bevel=(q,e)=>{if(q.b0===undefined){const p=q.pts,L=(a,b)=>vlen(vsub(p[a],p[b]));let m=1e9;for(const[a,b]of[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]])m=Math.min(m,L(a,b));q.b0=Math.min(m*q.bv,q.bc*q.k)}return q.b0*.41>e?q.b0:0};
 function tessCount(q,e){if(q.size<e*1.6)return 0;if(q.t===0){const b=bevel(q,e),f=q.bot?12:10;if(!b)return f;const m=arc(b,e);return f+(q.bot?12:8)*2*m+(q.bot?8:4)*m*m}
+  if(q.t===4){const[m,r]=domeN(q,e);let k=0;for(let i=0;i<q.n;i++)if(q.g(i))k++;return k*m*r*2*(q.one||e>.1?1:2)}
   if(q.t===3){const n=loftN(q,e);return (q.S.length-1)*n[1]*n[0]*2+n[0]*2}
   if(q.t===1){const n=segs(Math.max(q.r,q.r2),e),b=cb(q,e);return n*4-4+(b?n*4:0)}const n=grid(Math.max(...q.R),e);return 12*n*n}
 const cb=(q,e)=>{const b=Math.min(.06*q.k,Math.min(q.r,q.r2)*.18,q.l*.2);return b*.41>e?b:0};
+const domeN=(q,e)=>[e<.012?4:e<.04?2:1,Math.max(1,Math.ceil((q.t1-q.t0)*(e<.012?11:e<.04?8:e<.1?5:3)))];
+const domeP=(q,i,u,t,off)=>{const p=.1+t*1.62,a=(i+u)/q.n*Math.PI*2,b=Math.sin(u*Math.PI),k=t*t,r=(q.R+off)*Math.sin(p)*(1+(.03+.075*k)*b-.035*k),y=q.y+(q.H+off)*Math.cos(p)*(1+.05*b*(1-t))+(t>.8?(t-.8)*.75*q.H*b*.6:0);return q.T([Math.cos(a)*r,y,Math.sin(a)*r])};
 const loftN=(q,e)=>[Math.max(6,segs(q.R,e)&~1),e<.012?4:e<.03?3:e<.09?2:1];
 function tess(q,e,O){ // appends vertices [p, n, x, W, y, H] to O.v ; x..H place the point on its face so the shader can paint worn edges
   if(q.size<e*1.6)return;const V3=(p,n,x,w,y,h)=>O(q,p,n,x,w,y,h),tri=(a,b,c)=>{V3(...a);V3(...b);V3(...c)},NOE=[10,20,10,20],EDG=[.027,1,.027,1];
@@ -86,6 +92,8 @@ function tess(q,e,O){ // appends vertices [p, n, x, W, y, H] to O.v ; x..H place
       if(b)for(const[s,r,ax]of[[-h,q.r,nA],[h,q.r2,q.A]]){const o=t=>vnrm(mad(R[t],ax,1)),S=s>0?-1:1;tri([pt(i,s+S*b,r),o(i),...EDG],[pt(j,s+S*b,r),o(j),...EDG],[pt(j,s,r-b),o(j),...EDG]);tri([pt(i,s+S*b,r),o(i),...EDG],[pt(j,s,r-b),o(j),...EDG],[pt(i,s,r-b),o(i),...EDG])}
       if(i>0&&i<n-1){tri([pt(0,-h,q.r-b),nA,...NOE],[pt(i,-h,q.r-b),nA,...NOE],[pt(j,-h,q.r-b),nA,...NOE]);tri([pt(0,h,q.r2-b),q.A,...NOE],[pt(i,h,q.r2-b),q.A,...NOE],[pt(j,h,q.r2-b),q.A,...NOE])}}
     return}
+  if(q.t===4){const[m,r]=domeN(q,e),t=j=>q.t0+(q.t1-q.t0)*j/r;for(const sd of q.one||e>.1?[1]:[1,-1]){const off=q.off+(sd<0?-.02:0),P=(i,u,v)=>{const p=domeP(q,i,u,v,off),h=.02;let N=vnrm(vcr(vsub(domeP(q,i,u,Math.min(1,v+h),off),domeP(q,i,u,Math.max(0,v-h),off)),vsub(domeP(q,i,u+.04,v,off),domeP(q,i,u-.04,v,off))));if(N[0]*p[0]+N[2]*p[2]+N[1]*(p[1]-q.y*q.k+.3)<0)N=[-N[0],-N[1],-N[2]];return[p,[N[0]*sd,N[1]*sd,N[2]*sd],...NOE]};
+      for(let i=0;i<q.n;i++)if(q.g(i))for(let j=0;j<r;j++)for(let k=0;k<m;k++){const a=P(i,k/m,t(j)),b=P(i,(k+1)/m,t(j)),c=P(i,(k+1)/m,t(j+1)),d=P(i,k/m,t(j+1));tri(a,b,c);tri(a,c,d)}}return}
   if(q.t===3){const[n,m]=loftN(q,e),S=q.S,L=S.length,at=u=>{const i=Math.min(L-2,u|0),t=u-i,a=S[Math.max(0,i-1)],b=S[i],c=S[i+1],d=S[Math.min(L-1,i+2)];if(m===1)return b.map((v,j)=>v+(c[j]-v)*t);return b.map((v,j)=>{if(j===0)return v+(c[0]-v)*t;const s0=(c[j]-a[j])/Math.max(.001,c[0]-a[0])*(c[0]-b[0]),s1=(d[j]-v)/Math.max(.001,d[0]-b[0])*(c[0]-b[0]),t2=t*t,t3=t2*t;return Math.max(j>1?.004:-99,(2*t3-3*t2+1)*v+(t3-2*t2+t)*s0+(3*t2-2*t3)*c[j]+(t3-t2)*s1)})};
     const N=(L-1)*m,pt=(i,j)=>{const s=at(clamp(i/m,0,L-1)),a=j/n*Math.PI*2,c=Math.cos(a),d=Math.sin(a),r=Math.pow(Math.abs(c)**q.sq+Math.abs(d)**q.sq,-1/q.sq);return q.T([s[0],s[1]+c*r*s[2],q.z+d*r*s[3]])};
     const G=[];for(let i=0;i<=N;i++)for(let j=0;j<=n;j++){const p=pt(i,j),t=vsub(pt(i+.3,j),pt(i-.3,j)),s=vsub(pt(i,j+.4),pt(i,j-.4));let w=vnrm(vcr(s,t));const c=q.T([at(i/m)[0],at(i/m)[1],q.z]);if(vdot(w,vsub(p,c))<0)w=[-w[0],-w[1],-w[2]];G.push([p,w,...NOE])}
@@ -139,10 +147,12 @@ void main(){int vi=int(position.x+.5);vN=vO=vW=vC=vB=vec3(0.);vE=vM=vec4(0.);vG=
  uint qn=uint(A.w),qc=uint(B.x),qm=uint(B.y),q1=uint(B.z),q2=uint(B.w); // whole numbers below 2^24, exact in a float
  vec2 o=vec2(float(qn&4095u),float(qn>>12))/4095.*2.-1.;vec3 n=vec3(o.x,1.-abs(o.x)-abs(o.y),o.y);if(n.y<0.)n.xz=(1.-abs(n.zx))*vec2(n.x<0.?-1.:1.,n.z<0.?-1.:1.);n=normalize(n);
  vec3 p=A.xyz;float mat=float(qm&15u);bool turret=false;float lie=0.;int id=int(qm>>4);int fl=int(iR.z+.5);
+ float rec=max(iQ.w-1.,0.),side=rec>1.5?1.:0.;rec-=2.*side; // how far the gun has run back, and which barrel fired
  vC=vec3(float(qc&255u),float((qc>>8)&255u),float(qc>>16))/255.;vE=vec4(float(q1&4095u),float(q2&4095u),float(q1>>12),float(q2>>12))/200.;
  if(id>0){ivec2 q=ivec2((id&63)*4,id>>6);vec4 a0=texelFetch(uAni,q,0),a1=texelFetch(uAni,q+ivec2(1,0),0),a2=texelFetch(uAni,q+ivec2(2,0),0);int t=int(a0.x+.5),nd=int(a2.w+.5);
   if(nd>0&&((int(iR.w+.5)>>((nd>>2)*2))&3)<(nd&3)){gl_Position=vec4(2.,2.,2.,1.);return;} // this upgrade is not built yet
   float ck=(a2.z>.5?iQ.z:uT)*a1.w+a2.y;
+  if(t==14){if(a2.y<.5||abs(a2.y-1.-side)<.5)p+=a1.xyz*a2.x*rec;t=1;}
   turret=t==1;if(t==1){if((fl&16)==0&&abs(iQ.y)<50.){p.xz=rot(p.xz-a0.yw,iQ.y)+a0.yw;n.xz=rot(n.xz,iQ.y);}}
   else if(t==4)p+=a1.xyz*sin(ck);else if(t==5)p+=a1.xyz*(fract(ck)-.5);
   else if(t>=8){bool dead=(fl&16)==16;float k=a1.w,sd=a2.x,s=dead?0.:clamp(iQ.y,0.,2.),am=dead?0.:floor(max(iQ.z,0.)/8.)/15.,ph=dead?0.:mod(iQ.z,8.),limp=dead?min(abs(iQ.y)/1.5,1.)*(iQ.y>0.?1.:.3):0.;
@@ -151,14 +161,21 @@ void main(){int vi=int(position.x+.5);vN=vO=vW=vC=vB=vec3(0.);vE=vM=vec4(0.);vG=
     if(t==9){q.xy=rot(q.xy-K0,A.x-A.y);n.xy=rot(n.xy,A.x-A.y);float b=sd*am*pr*2.1*f;q.z-=sd*.135;q.xz=rot(q.xz,b);n.xz=rot(n.xz,b);q.z+=sd*.135;q.xy+=rot(K0-H0,A.x);}else{q.xy=rot(q.xy-H0,A.x);n.xy=rot(n.xy,A.x);}
     float y=-sd*pr*(.14+am*1.15*f);q.z-=sd*.12;q.xz=rot(q.xz,y);n.xz=rot(n.xz,y);q.z+=sd*.12;q.xy+=H;}
    else{float lean=mix(am*(.16+.32*cr)+cr*(1.-min(am*1.8,1.))*.1,1.27,pr),a=0.;vec2 J=vec2(0.,1.42);
-    if(t==11){J=a0.yz/k;a=-sd*am*.75*sin(ph)*(1.-pr)+2.7*pr;}else if(t==12){J.y=1.52;a=lean*.88;}else if(t==13){a=lean-.24*am*(1.-cr);q.x+=.1*am*pr*sin(ph);}
+    if(t==11){J=a0.yz/k;a=-sd*am*.75*sin(ph)*(1.-pr)+2.7*pr;}else if(t==12){J.y=1.52;a=lean*.88;}else if(t==13){a=lean-.24*am*(1.-cr);q.x+=.1*am*pr*sin(ph)-.085*rec;a+=.09*rec;}if(t!=11)lean-=.07*rec*(1.-pr);
     q.xy=rot(q.xy-J,a)+J;n.xy=rot(n.xy,a);float w=(.13-.05*pr)*am*sin(ph);q.xz=rot(q.xz,w);n.xz=rot(n.xz,w);q.xy=rot(q.xy-H0,-lean)+H;n.xy=rot(n.xy,-lean);}
    p=q*k;}
   else if(t>0){float a=t==2?ck:t==3?a2.x*sin(ck):-iQ.z/a2.x;p=turn(p-a0.yzw,a1.xyz,a)+a0.yzw;n=turn(n,a1.xyz,a);}}
  if(mat==8.){float h=max(p.y-.45,0.);p.x+=(sin(uT*1.25+iP.x*.31+p.z*1.4)+.5*sin(uT*2.9+iP.z*.7+p.y*2.))*.026*h;p.z+=sin(uT*1.6+iP.z*.27+p.x*1.7)*.02*h;} // leaves move in the wind
  if((fl&16)==0&&abs(iQ.y)>50.&&(iQ.y>50.)==turret){gl_Position=vec4(2.,2.,2.,1.);return;} // a wreck without its turret, or the turret alone
  if((fl&1)==1){p.zy=rot(p.zy,iQ.z);n.zy=rot(n.zy,iQ.z);}if((fl&16)==16){p.xy=rot(p.xy,iQ.y);n.xy=rot(n.xy,iQ.y);}
- vO=A.xyz;p.y-=(1.-iQ.w)*7.;p.xz=rot(p.xz,iP.w);n.xz=rot(n.xz,iP.w);float hb=hgt(iP.xz);vG=p.y;
+ if(fl>=128){vec2 g=vec2(cos(iQ.y),sin(iQ.y));p.y+=clamp(dot(p.xz,g),-2.6,2.6)*.05*rec;p.xz-=g*.07*rec;} // the hull rocks back
+
+ if((fl&12)==12){ // a parachute. iQ.z: 0 to 1 filling with air, 1 to 2 falling in after landing. iQ.y: its own rhythm
+  float w=smoothstep(1.7,3.4,p.y),op=min(iQ.z,1.),fa=max(iQ.z-1.,0.),an=atan(p.z,p.x),s=iQ.y;
+  p.xz*=mix(1.,mix(.13,1.,op)+.1*sin(op*3.1416)*op,w)*(1.+w*op*(1.-fa)*(.022*sin(uT*2.7+s)+.02*sin(an*3.+uT*3.9+s)*smoothstep(3.,2.2,abs(p.y-1.2))));p.y+=(1.-op)*w*.55;
+  if(fa>0.){float h=1.-pow(1.-fa,2.2);if(uShadow>.5&&fa>.55){gl_Position=vec4(2.,2.,2.,1.);return;}p.y=mix(p.y,.1+.045*A.y+.2*w*(.5+.5*sin(an*5.+p.x*3.+s))*(1.-.5*fa),h);p.x+=h*(1.1+1.6*w);p.xz*=1.+.12*h*w;n=normalize(mix(n,vec3(.25*sin(an*5.+s),1.,.25*cos(p.x*4.+s)),h*.8));}
+  else{vec2 g=vec2(.085*sin(uT*1.15+s),.07*sin(uT*.9+s*1.7))*(1.+1.4*(1.-op));p.y-=1.4;p.xy=rot(p.xy,g.x);n.xy=rot(n.xy,g.x);p.zy=rot(p.zy,g.y);n.zy=rot(n.zy,g.y);p.y+=1.4;}}
+ vO=A.xyz;p.y-=(1.-min(iQ.w,1.))*7.;p.xz=rot(p.xz,iP.w);n.xz=rot(n.xz,iP.w);float hb=hgt(iP.xz);vG=p.y;
  if((fl&64)==64||(fl&14)==0||lie>0.)p.y+=((fl&8)==8?lie:1.)*clamp(dot(p.xz,vec2(hgt(iP.xz+vec2(1.,0.))-hgt(iP.xz-vec2(1.,0.)),hgt(iP.xz+vec2(0.,1.))-hgt(iP.xz-vec2(0.,1.)))*.5),-1.5,1.5); // vehicles lean with the slope
  p+=vec3(iP.x,iP.y+hb,iP.z);if((fl&32)==32&&A.y<.03&&iQ.w>.99)p.y=hgt(p.xz)-.06; // foundations reach down to the ground
  float g=(fl&2)==2?hb:iP.y+hb;bool sh=uShadow>.5;

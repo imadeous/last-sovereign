@@ -30,6 +30,7 @@ The scripts share one global scope and load in this order.
 | `map.js` | Random map generation |
 | `orders.js` | Formations, stances and standing orders |
 | `covert.js` | Covert teams: drone, target choice, missions |
+| `rescue.js` | Rescue craft, medics and special operatives |
 | `cmds.js` | Every player action as a small message |
 | `net.js` | Online matches: shared turns, drop-outs, sync checks |
 | `wang.js` | Wang tile terrain without visible repeats |

@@ -187,7 +187,7 @@ const has=(p,k)=>!k||(p.cnt[k]||0)>0;
 
 /* ---------- units ---------- */
 function mkUnit(k,p,x,z){const d=UNITS[k],t=p.A.trait,h=p.tech[d.cat],m=s=>(t.cat===d.cat&&t.stat===s?t.m:1)*(s==='hp'?1+.18*h[1]:s==='dmg'?1+.15*h[0]:s==='sp'?1+.1*h[2]:s==='rng'?1+.04*h[0]:1);
-  const u={id:G.id++,k,d,p,x,z,px:x,pz:z,a:0,pa:0,ta:0,pta:0,y:0,hp:d.hp*m('hp'),max:d.hp*m('hp'),sp:d.sp*m('sp'),dmg:(d.dmg||0)*m('dmg'),rng:(d.rng||0)*m('rng'),arm:d.arm,cd:0,o:{t:'idle'},tg:null,stuck:0,xp:0,rank:0,moving:0,drop:0,landT:-9,val:0,hov:0,back2:null,sw:undefined,bt:null,pace:0,claim:0,perch:0,gb:null,gbT:0,fx:0,fz:0,cvT:0,cop:null,sneak:0,st0:'normal',copT:0,cp:null,cs:-1,cso:null,csT:0,csL:0,csIn:0,dash:0,st:'normal',fm:'',fp:0,hb:null,life:0,drT:0,scout:0,run:0,fixer:0,aid:null,aidT:0,adrift:0,para:0,team:0,wake:0,pose:0,pm:'auto',psT:0,stl:0,gait:0,wk:(G.id*1.7)%6.283,pz2:0,px0:x,pz0:z,jam:0,ws:0,avA:0,avK:1,sq:0,jx:0,jz:0,
+  const u={id:G.id++,k,d,p,x,z,px:x,pz:z,a:0,pa:0,ta:0,pta:0,y:0,hp:d.hp*m('hp'),max:d.hp*m('hp'),sp:d.sp*m('sp'),dmg:(d.dmg||0)*m('dmg'),rng:(d.rng||0)*m('rng'),arm:d.arm,cd:0,o:{t:'idle'},tg:null,stuck:0,xp:0,rank:0,moving:0,drop:0,landT:-9,val:0,hov:0,back2:null,sw:undefined,bt:null,pace:0,claim:0,perch:0,gb:null,gbT:0,fx:0,fz:0,cvT:0,cop:null,sneak:0,st0:'normal',copT:0,cp:null,cs:-1,cso:null,csT:0,csL:0,csIn:0,dash:0,st:'normal',fm:'',fp:0,hb:null,life:0,drT:0,scout:0,run:0,fixer:0,aid:null,aidT:0,adrift:0,sarT:0,sarB:null,sarX:0,sarZ:0,para:0,team:0,wake:0,pose:0,pm:'auto',psT:0,stl:0,gait:0,wk:(G.id*1.7)%6.283,pz2:0,px0:x,pz0:z,jam:0,ws:0,avA:0,avK:1,sq:0,jx:0,jz:0,
     load:0,res:null,job:null,want:null,ref:null,back:0,wt:0,cargo:null,ammo:0,fly:0,home:null,pad:0,ext:0,rl:0,bank:0,los:undefined,noway:0,vx:0,vz:0,lx:undefined,lz:undefined,ax:undefined,az:undefined,shotT:-99,hitT:-99,dead:0,boarded:0,py:0,
     isB:0,isN:0,gone:0,w:0,h:0,rx:x,rz:z,ix:0,ry:0,gy:undefined,rb:0,odo:0,show:false};
   if(d.carry)u.cargo=[];if(d.plane){u.ammo=d.ammo;u.fly=0}else if(d.mv===3)u.y=d.alt;
@@ -196,7 +196,7 @@ function spawnNear(k,p,x,z){const mv=UNITS[k].mv;let c=nearPass(mv,cellOf(x,z),3
 function kill(u,by){if(u.dead)return;if(by)judge(u,by);u.dead=1;u.hp=0;u.p.pop--;u.p.lost++;if(!u.d.mv&&u.arm!=='inf')pit(u.x,u.z);if(u.cargo)for(const c of u.cargo){if(u.arm==='air'&&c.arm==='inf'&&!u.p.dead&&u.y>3&&G.R()<.45){const a=G.R()*6.28;jump(c,u,u.x+DM.cos(a)*5,u.z+DM.sin(a)*5);continue}c.dead=1;u.p.pop--}
   emit(u.arm==='inf'?'die':u.d.tiny?'pop':'boom',{x:u.x,y:u.y,z:u.z,s:u.d.r,u,px:by?by.x:u.x,pz:by?by.z:u.z,w:by&&by.d?(by.d.wh||by.d.w):''});
   if(u.d.crew&&!u.p.dead&&!u.over){const[ck,n]=u.d.crew,air=u.arm==='air';let s=0,sea=0;for(let i=0;i<n;i++)if(G.R()<(air?.55:.7)){const a=G.R()*6.28,r=air?G.R()*2:u.d.r+1+G.R()*2.5,x=clamp(u.x+DM.cos(a)*r,3,WORLD-3),z=clamp(u.z+DM.sin(a)*r,3,WORLD-3),wet=G.T[cellOf(x,z)]===1&&!G.gp[cellOf(x,z)],w=wet||air?mkUnit(ck,u.p,x,z):spawnNear(ck,u.p,x,z);w.hp=w.max*(wet?.5:.7);s++;if(air){w.val=1;w.y=w.py=Math.max(3,u.y);w.para=1;const c=wet?nearPass(0,cellOf(x,z),8):-1;w.jx=c<0?x:cx(c);w.jz=c<0?z:cz(c);if(wet&&c<0)sea++}else if(wet){w.adrift=1;sea++}}
-    if(s)say(u.p,(ck==='pilot'?s>1?s+' airmen':'Pilot':s>1?s+' survivors':'Survivor')+(sea?' in the water. A rescue helicopter can save them':air?' bailed out. Send a team or a helicopter to bring them home':' ashore'),u.x,u.z,'warn')}
+    if(s)say(u.p,(ck==='pilot'?s>1?s+' airmen':'Pilot':s>1?s+' survivors':'Survivor')+(sea?' in the water. A rescue helicopter or boat can save them':air?' bailed out. Send a team or a helicopter to bring them home':' ashore'),u.x,u.z,'warn')}
   if(by&&by.p!==u.p){by.p.kills++;if(by.xp!==undefined){by.xp+=u.d.m;const need=by.d.m*(by.rank?7:3);if(by.rank<2&&by.xp>need){by.rank++;by.max*=1.25;by.hp=Math.min(by.max,by.hp+by.max*.4);by.dmg*=1.25;emit('rank',{x:by.x,z:by.z,y:by.y})}}}}
 // crews: a finished boat, ship or aircraft waits at its yard until the people who run it have come aboard
 const crewFree=(p,ck)=>G.units.filter(u=>u.p===p&&u.k===ck&&!u.dead&&!u.para&&!u.boarded&&!u.perch&&!u.adrift&&!u.val&&u.st!=='hold'&&(u.o.t==='idle'||u.o.t==='aid'||u.o.t==='report'));
@@ -205,9 +205,6 @@ function crewUp(p,ck){let n=crewDue(p,ck)-G.units.reduce((c,u)=>c+(u.p===p&&u.k=
 function crewed(p,k,bs){const[ck,n]=UNITS[k].crew,L=crewFree(p,ck);let b=null,at=null,bd=1e9;for(const x of bs){const c=L.filter(u=>edist(u,x)<3.4);if(c.length>=n)return[x,c.slice(0,n)];let d=x.primary?-50:0;const s=L.map(u=>hyp(u.x-x.x,u.z-x.z)).sort((a,b)=>a-b).slice(0,n);d+=s.length?s.reduce((a,b)=>a+b,0)/s.length:0;if(d<bd){bd=d;b=x}}
   if(b&&(G.tick%15)===0)for(const u of L.sort((x,y)=>hyp(x.x-b.x,x.z-b.z)-hyp(y.x-b.x,y.z-b.z)).slice(0,n)){if(u.o.t!=='report'||u.o.e!==b){u.o={t:'report',e:b,T:G.t};u.los=undefined}else u.o.T=G.t}
   if(L.length<n&&G.t>(p.crT||0)){p.crT=G.t+6;crewUp(p,ck)}return null}
-// a rescue helicopter looks for survivors around its post, winches them up and flies them to a hospital or home
-const SAR_R=150,lost=(p,e)=>e.p===p&&!e.dead&&!e.boarded&&!e.para&&(e.adrift||e.val);
-function sarFind(u,x,z){let b=null,bd=1e9;for(const e of G.units)if(lost(u.p,e)&&!(e.o.t==='home'&&e.pace)&&!(e.aid&&e.aid!==u&&!e.aid.dead&&e.aid.o.t==='sar'&&e.aid.o.e===e)){const d=hyp(e.x-x,e.z-z);if(d>SAR_R)continue;const v=hyp(e.x-u.x,e.z-u.z)-(e.adrift?40:0);if(v<bd){bd=v;b=e}}return b}
 // out of the door: drift down under a parachute to a landing spot
 function jump(c,a,x,z){c.boarded=0;c.perch=0;c.x=c.px=a.x;c.z=c.pz=a.z;c.y=c.py=Math.max(3,a.y-.8);c.a=c.pa=a.a;c.para=1;c.jx=clamp(x,3,WORLD-3);c.jz=clamp(z,3,WORLD-3);c.o={t:'idle'};c.tg=null;c.dead=0;G.units.push(c)}
 function falling(u,dt){u.y-=2.6*dt;u.moving=0;const x=u.jx-u.x,z=u.jz-u.z,l=hyp(x,z);if(l>.1){const s=Math.min(l,4.8*dt);u.x+=x/l*s;u.z+=z/l*s;u.a+=clamp(angd(u.a,DM.atan2(z,x)),-dt,dt)}
@@ -216,12 +213,9 @@ function orderPara(us,x,z){let n=0;for(const u of us)if(u.d.mv===3&&u.cargo&&u.c
 function para(u,dt){const o=u.o,dd=hyp(o.x-u.x,o.z-u.z);if(!o.j&&dd<(u.d.orbit?4+Math.min(20,u.cargo.length)*.06*u.sp:1.6))o.j=1;if(!o.j||u.d.orbit)go(u,o.j?{x:u.x+DM.cos(u.a)*20,z:u.z+DM.sin(u.a)*20,key:''}:{x:o.x,z:o.z,key:''},dt);if(!o.j)return;
   o.w-=dt;if(o.w>0)return;o.w=u.d.orbit?.12:.42;const i=u.cargo.findIndex(c=>c.arm==='inf');if(i<0){orderMove([u],o.hx,o.hz);return}const c=u.cargo.splice(i,1)[0],k=o.n++,a=k*2.4,r=.6+1.25*Math.sqrt(k);jump(c,u,o.x+DM.cos(a)*r,o.z+DM.sin(a)*r)}
 // bring a downed airman out: carriers pick them up, everyone else walks them home
-function orderExtract(us,e){let n=0;for(const u of us){if(u===e||u.d.plane||u.d.orbit||u.d.mv===1||u.adrift||u.para)continue;const air=u.d.mv===3;if(u.d.carry&&(air||!e.adrift)&&loadOf(u)<u.d.carry){if(!n||!e.aid||e.aid.dead||e.aid.o.e!==e)e.aid=u;u.o={t:'sar',e,hx:u.x,hz:u.z,home:null,w:0,solo:u.k!=='rescue'};u.los=undefined;n++}else if(!air&&!e.adrift&&!u.d.haul){u.o={t:'extract',e};u.los=undefined;n++}}return n}
+function orderExtract(us,e){let n=0;for(const u of us){if(u===e||u.d.plane||u.d.orbit||u.d.mv===1||u.adrift||u.para)continue;const air=u.d.mv===3;if(u.d.carry&&(air||!e.adrift)&&loadOf(u)<u.d.carry){if(!n||!e.aid||e.aid.dead||e.aid.o.e!==e)e.aid=u;u.o={t:'sar',e,hx:u.x,hz:u.z,home:null,w:0,solo:!u.d.sar};u.los=undefined;n++}else if(!air&&!e.adrift&&!u.d.haul){u.o={t:'extract',e};u.los=undefined;n++}}return n}
 function extract(u,dt){const e=u.o.e;if(!lost(u.p,e)||e.adrift){u.o={t:'idle'};return}const c=nearPass(u.d.mv,cellOf(e.x,e.z),5);if(hyp(e.x-u.x,e.z-u.z)>2.8+u.d.r){if(c<0){u.o={t:'idle'};return}go(u,{x:cx(c),z:cz(c),key:'c'+c},dt);return}
   goHome(e);const b=e.o.e,T=G.units.filter(q=>q.p===u.p&&q.o.t==='extract'&&q.o.e===e),s=Math.min(e.sp,...T.map(q=>q.sp));if(!b){u.o={t:'idle'};return}orderMove(T,b.x,b.z+b.h*CS/2+5,true);for(const q of[...T,e])q.pace=s;say(u.p,'We have the pilot. Heading home',e.x,e.z,'ready')}
-function sar(u,dt){const air=u.d.mv===3;if(!air)return sarGround(u,dt);const o=u.o;if(o.home){if(!alive(o.home)||o.home.p!==u.p){o.home=null;return}const h=o.home,x=h.x,z=h.z+h.h*CS/2+3;if(hyp(x-u.x,z-u.z)<1.6){for(const c of u.cargo)if(c.val){c.val=0;o.air=1}say(u.p,u.cargo.length+(u.cargo.length>1?' survivors':' survivor')+' brought home',x,z,'ready');const hx=o.hx,hz=o.hz;dropOff(u);u.back2=[hx,hz];return}go(u,{x,z,key:''},dt);return}
-  if(o.e&&!lost(u.p,o.e))o.e=null;if(!o.e){o.w=0;const n=!o.solo&&loadOf(u)<u.d.carry?sarFind(u,o.hx,o.hz):null;if(n){o.e=n;n.aid=u}else if(u.cargo.some(c=>c.val||c.k==='sailor'||c.k==='crew')){let b=null,bd=1e9;for(const x of G.blds)if(x.p===u.p&&x.done>=1&&(x.k==='hospital'||x.k==='hq'||x.k==='hangar'||x.k==='aero')){const d=hyp(x.x-u.x,x.z-u.z)-(x.k==='hospital'?30:0);if(d<bd){bd=d;b=x}}if(!b){u.o={t:'idle'};return}o.home=b;return}else{u.back2=null;orderMove([u],o.hx,o.hz);return}}
-  const e=o.e;if(hyp(e.x-u.x,e.z-u.z)<.9){u.hov=G.t+.5;o.w=(o.w||0)+dt;if(o.w>2.2){o.w=0;e.boarded=1;e.adrift=0;e.o={t:'idle'};e.tg=null;e.hp=Math.max(e.hp,e.max*.5);u.cargo.push(e);o.e=null}return}go(u,{x:e.x,z:e.z,key:''},dt)}
 function sarGround(u,dt){const o=u.o;if(o.home){const h=o.home;if(!alive(h)||h.p!==u.p){u.o={t:'idle'};return}if(edist(u,h)<3.2){for(const c of u.cargo)c.val=0;say(u.p,'Pilot home and ready to fly again',h.x,h.z,'ready');const x=o.hx,z=o.hz;unload(u);orderMove([u],x,z);return}go(u,{x:h.x,z:h.z,key:'b'+h.id,b:h},dt);return}
   const e=o.e;if(!lost(u.p,e)||e.adrift){u.o={t:'idle'};return}if(hyp(e.x-u.x,e.z-u.z)<2.2+u.d.r){e.boarded=1;e.o={t:'idle'};u.cargo.push(e);let b=null,bd=1e9;for(const x of G.blds)if(x.p===u.p&&x.done>=1&&(x.k==='hospital'||x.k==='hq'||x.k==='hangar'||x.k==='aero')){const d=hyp(x.x-u.x,x.z-u.z);if(d<bd){bd=d;b=x}}if(b){o.home=b;u.los=undefined}else u.o={t:'idle'};return}
   const c=nearPass(u.d.mv,cellOf(e.x,e.z),5);if(c<0){u.o={t:'idle'};return}go(u,{x:cx(c),z:cz(c),key:'c'+c},dt)}
@@ -373,7 +367,7 @@ function pickNode(u){const p=u.p,ok={},K={};if(u.pkT>G.t)return null;for(const n
 /* ---------- movement ---------- */
 // collision shapes: a capsule along the hull. [half length, half width]; soldiers are circles
 const HULL={ltruck:[1.55,.76],htruck:[2,.88],humvee:[1.5,.7],apc:[1.75,.78],mgtank:[1.5,.82],light:[1.6,.83],medium:[1.9,1],heavy:[2.3,1.3],arty:[1.95,.97],laa:[1.5,.68],haa:[1.8,.94],sam:[1.95,.83],
-  qdrone:[.5,.5],uav:[2.4,2.4],auav:[2.4,2.4],lheli:[2.1,2.1],heli:[2.7,2.7],hheli:[2.7,2.7],rescue:[2.7,2.7],theli:[2.7,2.7],cheli:[3.6,2.4],tplane:[3.5,3.5],inter:[2.4,2],fight:[2.2,1.9],hfight:[2.7,2.2],gunship:[3.5,3.5],bomber:[3.2,3.2],sbomb:[3.3,3.3],patrol:[1.8,.8],cutter:[3.1,.95],destro:[4.4,1.05]};
+  qdrone:[.5,.5],uav:[2.4,2.4],auav:[2.4,2.4],lheli:[2.1,2.1],heli:[2.7,2.7],hheli:[2.7,2.7],rescue:[2.7,2.7],rboat:[2,.85],theli:[2.7,2.7],cheli:[3.6,2.4],tplane:[3.5,3.5],inter:[2.4,2],fight:[2.2,1.9],hfight:[2.7,2.2],gunship:[3.5,3.5],bomber:[3.2,3.2],sbomb:[3.3,3.3],patrol:[1.8,.8],cutter:[3.1,.95],destro:[4.4,1.05]};
 for(const k in UNITS){const d=UNITS[k],h=HULL[k]||[d.r,d.r];d.hl=h[0];d.hw=h[1];d.mass=d.cat==='inf'?1:d.mv===3?h[0]*3:d.arm==='ship'?h[0]*12:h[0]*h[1]*6}
 const REACH={0:2.4,1:4.5,2:4.5,3:3.7};
 // contact between two hulls: HIT[0..1] points from o to u, HIT[2] is the distance between the centre lines
@@ -437,8 +431,8 @@ function acquire(u,r){let best=null,bs=-1;const w=DMG[u.d.wh||u.d.w];
 function fire(u,e,isB){const d=u.d,w=d.wh||d.w,dmg=(isB?d.dmg*(1+.25*(u.lvl-1)):u.dmg*(hAt(u.x,u.z)-hAt(e.x,e.z)>1.3&&u.d.mv!==3&&!isAir(e)?1.15:1)*(u.st==='push'&&!d.tur&&(u.o.t==='amove'||u.o.t==='form'&&!u.o.F.done)?.65:1)),n=d.twin?2:1,h=isB?2.2:u.d.mv===3?u.y:u.perch?4.6:u.arm==='inf'?[1.2,.9,.36][u.pose]:u.arm==='ship'?1.8:1.5,ta=isB||d.tur?u.ta:u.a,len=isB?1.4:d.r*(d.tur?1.5:1);
   u.shotT=G.t;const ex=e.x,ez=e.z,ey=(e.y||0)+(e.isB?1:e.pose===2?.25:.7);
   for(let i=0;i<n;i++){const o=n>1?(i-.5)*.9:0,x=u.x+DM.cos(ta)*len-DM.sin(ta)*o,z=u.z+DM.sin(ta)*len+DM.cos(ta)*o;
-    if(w==='mg'||w==='snipe'||w==='flak'){emit('trace',{x,y:h,z,tx:ex+(G.R()-.5)*.8,ty:ey,tz:ez+(G.R()-.5)*.8,k:w});hurt(e,dmg*DMG[w][e.arm]*(.85+G.R()*.3),u)}
-    else{const dist=hyp(ex-x,ez-z),sp=w==='rocket'?24:d.arc?20:d.plane?9:42;emit('muzzle',{x,y:h,z,a:ta,k:w});
+    if(w==='mg'||w==='snipe'||w==='flak'){emit('trace',{x,y:h,z,tx:ex+(G.R()-.5)*.8,ty:ey,tz:ez+(G.R()-.5)*.8,k:w,u});hurt(e,dmg*DMG[w][e.arm]*(.85+G.R()*.3),u)}
+    else{const dist=hyp(ex-x,ez-z),sp=w==='rocket'?24:d.arc?20:d.plane?9:42;emit('muzzle',{x,y:h,z,a:ta,k:w,u});
       G.shots.push({x,y:h,z,sx:x,sy:h,sz:z,tx:ex,ty:ey,tz:ez,e,t:0,T:Math.max(.08,dist/sp),dmg,w,spl:d.spl||0,arc:d.arc?dist*.28:w==='he'&&!d.plane?1.8:0,by:u,k:d.plane&&w==='he'?'bomb':w})}}}
 function stepShots(dt){const S=G.shots;for(let i=S.length-1;i>=0;i--){const s=S[i];s.t+=dt;const f=Math.min(1,s.t/s.T);if(!s.spl&&s.e.hp>0&&!s.e.gone){s.tx=s.e.x;s.tz=s.e.z;s.ty=(s.e.y||0)+.8}
     s.x=s.sx+(s.tx-s.sx)*f;s.z=s.sz+(s.tz-s.sz)*f;s.y=s.sy+(s.ty-s.sy)*f+DM.sin(f*Math.PI)*s.arc;
@@ -522,7 +516,7 @@ function think(u,dt){const o=u.o,d=u.d;u.moving=0;if(u.cd>0)u.cd-=dt;
   default: // idle: guard the spot
     if(d.haul&&!u.p.human||d.haul&&u.job){u.o={t:'haul'};return}
     if(u.arm==='inf'&&slow&&d.mv===0&&!u.tg&&u.st!=='hold'&&G.t-u.hitT<1.2&&G.t>u.cvT&&!u.perch){u.cvT=G.t+9;const c=coverFrom(u,u.fx,u.fz);if(c>=0&&c!==cellOf(u.x,u.z)){u.o={t:'move',x:cx(c),z:cz(c),key:'c'+c,gx:cx(c),gz:cz(c),gr:.6};u.los=undefined;return}}
-    if(u.k==='rescue'&&u.st!=='hold'&&(G.tick+u.id)%10===0&&!u.drop&&u.landT<G.t){const e=loadOf(u)<d.carry?sarFind(u,u.x,u.z):null;if(e){e.aid=u;u.o={t:'sar',e,hx:u.x,hz:u.z,home:null,w:0};return}}
+    if((d.sar||u.k==='theli')&&(G.tick+u.id)%10===0&&sarLook(u))return;
     if(d.heal&&u.arm==='inf'&&!u.perch&&u.st!=='hold'&&(G.tick+u.id)%12===0&&!(u.aidT>G.t)){const e=patient(u,u.x,u.z);if(e){e.aid=u;u.los=undefined;u.o={t:'aid',e,hx:u.x,hz:u.z};return}}
     if(d.dmg&&!quiet(u)){const S=u.st;if(slow&&!alive(u.tg))u.tg=acquire(u,d.min||S==='hold'?u.rng:u.rng+(S==='aggr'?11:2));if(u.tg){if(u.ax===undefined){u.ax=u.x;u.az=u.z}engage(u,dt,S!=='hold'&&hyp(u.x-u.ax,u.z-u.az)<(S==='aggr'?32:9));return}
       if(d.tur)u.ta+=clamp(angd(u.ta,u.a),-1.5*dt,1.5*dt)}
@@ -575,7 +569,7 @@ function step(){if(!G)return;const dt=DT;G.t+=dt;G.tick++;G.fb=3;
   for(const p of G.players)if(!p.dead){const off=(p.offT||0)>G.t;const rest=Math.max(0,p.use-p.wind),on=Math.min(rest,p.grid),use=(on*.35+rest-on)*dt;p.em=1-Math.min(.4,Math.max(0,p.wind-p.use)*.07);p.boost=p.grid>rest&&!p.low?1+Math.min(.2,.08*p.cnt.power)+(p.indep?.15:0):1;if(p.cnt.hq){const k=p.rate.hq;p.res.met+=dt*k;p.res.oil+=dt*.8*k}
     if(pool(p,'E')>use)take(p,'oil','ura',use);const low=(pool(p,'E')<2&&rest>0)||off;if(low&&!p.low)say(p,off?'Energy grid sabotaged':'Energy is out. Production and defenses are failing',null,null,'warn');p.low=low;produce(p,dt);upTick(p,dt);
     if(!p.human&&(G.tick+p.i*4)%15===0)ai(p)}
-  covertStep();formStep(dt);for(let i=0;i<U.length;i++){const u=U[i];if(u.dead)continue;think(u,dt);if(u.arm==="inf")posture(u,dt)}
+  covertStep();sarTick();formStep(dt);for(let i=0;i<U.length;i++){const u=U[i];if(u.dead)continue;think(u,dt);if(u.arm==="inf")posture(u,dt)}
   for(let i=0;i<U.length;i++)if(!U[i].dead)physics(U[i],dt);
   stepShots(dt);defenses(dt);
   if(G.tick%4===0)townTick(dt*4);if(G.tick%15===0)civTick(1);if(G.tick%2===0)fogTick();

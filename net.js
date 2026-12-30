@@ -2,7 +2,7 @@
 // before they take effect. A step only runs once everybody's orders for it have arrived, so all stay on the same page.
 const NET={on:false,TL:3,D:2,calm:0,seat:0,seats:[],done:-1,pend:[],msg:''};
 // a fingerprint of the rules: two players on different versions must not start together
-let ruleH='';const ruleHash=()=>{if(ruleH)return ruleH;let h=2166136261;const eat=s=>{for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619)};for(const f of[step,think,physics,go,steer,engage,fire,hurt,takeCover,findCover,posture,opStep,planOp,ai,drive,campaign,battalions,civTick,genMap,newGame,produce,execCmd,orderMove,orderForm,task,...Object.values(CMD)])eat(String(f));eat(JSON.stringify([UNITS,BLDS,DMG]));return ruleH=(h>>>0).toString(36)};
+let ruleH='';const ruleHash=()=>{if(ruleH)return ruleH;let h=2166136261;const eat=s=>{for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619)};for(const f of[step,think,physics,go,steer,engage,fire,hurt,takeCover,findCover,posture,opStep,planOp,ai,drive,campaign,battalions,civTick,genMap,newGame,produce,execCmd,orderMove,orderForm,task,startSar,sar,sarLand,sarHome,...Object.values(CMD)])eat(String(f));eat(JSON.stringify([UNITS,BLDS,DMG]));return ruleH=(h>>>0).toString(36)};
 // a fingerprint of the battle at this moment
 function stateHash(){let h=2166136261;const n=v=>{h=Math.imul(h^(v|0),16777619)};n(G.id);n(G.units.length);n(G.blds.length);n(G.shots.length);for(const u of G.units){n(u.id);n(u.x*4096);n(u.z*4096);n(u.hp*64);n(u.a*4096)}for(const b of G.blds)n(b.hp*16);for(const p of G.players){n(p.res.met*64);n(p.res.oil*64);n(p.pop);n(p.kills)}return h>>>0}
 const others=()=>NET.seats.filter(s=>s.i!==NET.seat&&s.x===null);

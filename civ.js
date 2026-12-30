@@ -34,7 +34,7 @@ const demand=t=>KIND[t.kind].w*.42; // energy a second a lit settlement uses
 /* ---------- the law of armed conflict ----------
    distinction: civilians, hospitals, medics, rescue crews and airmen who have bailed out may not be targeted
    proportionality: homes lost to stray fire are a violation, not a crime. objects civilians need: their power stations */
-const shielded=e=>e.isB?e.k==='hospital'||e.k==='grid'||e.k==='depot'||!!e.town&&!e.town.wk:e.k==='medic'||e.k==='rescue'||e.k==='crew'||!!e.val||!!e.adrift;
+const shielded=e=>e.isB?e.k==='hospital'||e.k==='grid'||e.k==='depot'||!!e.town&&!e.town.wk:e.k==='medic'||!!e.d.sar||e.k==='crew'||!!e.val||!!e.adrift;
 const aimedAt=(by,e)=>!!by.o&&by.o.e===e||by.tg===e;
 const LAW={home:'Destroying civilian homes',hosp:'Destroying a hospital',medic:'Killing medical personnel',pilot:'Killing an airman out of combat',wreck:'Killing shipwrecked sailors',grid:'Cutting civilian power',stray:'Homes lost to careless fire',strayMed:'Medical staff lost to careless fire'};
 function judge(e,by){const p=by.p;if(!p||p===e.p||p.dead||!shielded(e))return;const aim=aimedAt(by,e);
