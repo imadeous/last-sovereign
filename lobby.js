@@ -89,3 +89,8 @@ $('oriv').innerHTML=[1,2,3].map(n=>`<button>${n}</button>`).join('');[...$('oriv
 $('onl').onclick=()=>showLobby(true);$('oback').onclick=()=>{closeLine();showLobby(false)};$('omake').onclick=()=>openLine(true,newCode());$('ojoin').onclick=()=>{const c=cleanCode($('oid').value);if(c.length<4)return say_('Type the match ID your host shared.');openLine(false,c)};$('oid').onkeydown=e=>{if(e.key==='Enter')$('ojoin').click()};$('ogo').onclick=hostStart;$('oleave').onclick=()=>closeLine();
 $('ocopy').onclick=async()=>{const web=!inClaude()&&/^http/.test(location.protocol),t=web?location.origin+location.pathname+'?join='+LB.code:LB.code;try{await navigator.clipboard.writeText(t);say_(web?'Link copied. Send it to your opponents.':'Match ID copied. Send it to your opponents.')}catch{say_(web?t:'Match ID: '+LB.code)}};
 {const c=cleanCode(new URLSearchParams(location.search).get('join')||'');if(c){showLobby(true);$('oid').value=c}}
+// a phone can hold on to an old copy of the page: ask the site which version is current, and move to it before a battle starts
+const BUILD=(document.querySelector('meta[name=build]')||{}).content||'';
+async function freshen(){if(!BUILD||inClaude()||!/^http/.test(location.protocol))return;$('ver').hidden=false;$('ver').textContent='Version '+BUILD;
+  try{const t=await(await fetch(location.pathname+'?now='+Date.now(),{cache:'no-store'})).text(),m=/name="build" content="(\w+)"/.exec(t),u=new URL(location.href);if(!m||m[1]===BUILD||u.searchParams.get('u')===m[1]||$('menu').hidden||LB.tr||LB.busy)return;u.searchParams.set('u',m[1]);location.replace(u)}catch{}}
+freshen();
