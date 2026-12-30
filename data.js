@@ -29,7 +29,7 @@ const ALLIANCES = [
   {id:'SCDU', n:'Sahel-Coastal Defense Union',      col:'#8d49cf', camo:['#b98d50','#6b6a35','#74452a'], biome:'savanna',   trait:{cat:'inf',stat:'hp',m:1.2},  tn:'Infantry have 20% more health'},
   {id:'IHC',  n:'Indo-Himalayan Coalition',         col:'#25b7d9', camo:['#d5dbdd','#8b98a0','#565e62'], biome:'snow',      trait:{cat:'inf',stat:'rng',m:1.12},tn:'Infantry shoot 12% farther'},
   {id:'NMA',  n:'Nusantara Maritime Alliance',      col:'#a6d92b', camo:['#5f8468','#2f5a55','#7e8f5a'], biome:'tropic',    trait:{cat:'nav',stat:'hp',m:1.25}, tn:'Ships have 25% more armor'},
-  {id:'EPRU', n:'Pacific Rim Union',                col:'#d92a2a', camo:['#8a8d8c','#4c5254','#a59f8c'], biome:'urban',     trait:{cat:'air',stat:'dmg',m:1.15},tn:'Aircraft hit 15% harder'},
+  {id:'EPRU', n:'Pacific Rim Union',                col:'#d92a2a', camo:['#666f75','#363d42','#8f8a7a'], biome:'urban',     trait:{cat:'air',stat:'dmg',m:1.15},tn:'Aircraft hit 15% harder'},
   {id:'AJMC', n:'ASEAN Joint Maritime Command',     col:'#ee5fa7', camo:['#7d8c4a','#44603a','#a28a55'], biome:'tropic',    trait:{cat:'air',stat:'hp',m:1.2},  tn:'Aircraft have 20% more armor'},
 ];
 const BIOMES = { // ground a, ground b, tree model
@@ -79,13 +79,13 @@ const UNITS = {
   arty:  {n:'Mobile artillery', cat:'veh',m:180,e:40,t:18, hp:260,sp:5,  r:1.3,rng:34,min:9,dmg:85,cd:4.7,w:'he', hit:'g', vis:8, arm:'light',spl:4.2,arc:1,req:'data',ac:5,tr:2,su:1.8,d:'Outranges every defense. Needs two seconds to set up after moving, and is helpless up close.'},
   laa:   {n:'Light AA gun',     cat:'veh',m:80, e:16,t:9,  hp:230,sp:9,  r:1,  rng:18,dmg:11, cd:.2, w:'flak',  hit:'ga',vis:11,arm:'light',tur:1,ac:11,tr:4.2,d:'Fast air cover.'},
   haa:   {n:'Heavy AA gun',     cat:'veh',m:150,e:30,t:14, hp:520,sp:6,  r:1.3,rng:21,dmg:20, cd:.16,w:'flak',  hit:'ga',vis:11,arm:'heavy',tur:1,ac:7,tr:2.8,d:'Four autocannons on tracks.'},
-  sam:   {n:'AA missile',       cat:'veh',m:170,e:36,t:16, hp:240,sp:6.4,r:1.25,rng:32,dmg:130,cd:3.2,w:'rocket',hit:'a',vis:14,arm:'light',tur:1,req:'data',ac:7,tr:3,d:'Long-range missiles. Air targets only.'},
+  sam:   {n:'AA missile',       cat:'veh',m:170,e:36,t:16, hp:240,sp:6.4,r:1.25,rng:32,dmg:130,cd:3.2,w:'rocket',hit:'a',vis:14,arm:'light',tur:1,req:'data',ac:7,tr:3,d:'Long-range missiles that flares do not fool. Air targets only.'},
 
   qdrone:{n:'Team drone', cat:'air',bld:'team',m:12,e:4,t:1,hp:22,sp:9,r:.4,vis:15,arm:'air',mv:3,alt:5,orbit:5,tiny:1,d:'Launched by an infantry team. Flies for 75 seconds and sees far.'},
   uav:   {n:'Surveillance UAV', cat:'air',bld:'hangar',m:45,e:14,t:8,hp:80,sp:13,r:1.1,vis:22,arm:'air',mv:3,alt:11,orbit:9,d:'Circles over a spot and sees very far. Unarmed.'},
   auav:  {n:'Attack UAV',       cat:'air',bld:'hangar',m:110,e:34,t:13,hp:120,sp:13,r:1.2,rng:18,dmg:42,cd:2.4,w:'rocket',hit:'g',vis:16,arm:'air',mv:3,alt:10,orbit:9,tur:1,req:'data',d:'Circles its target and drops guided missiles.'},
   lheli: {n:'Light MG helicopter',cat:'air',bld:'hangar',m:95,e:30,t:11,hp:200,sp:14,r:1.2,rng:13,dmg:8,cd:.12,w:'mg',hit:'ga',vis:12,arm:'air',mv:3,flr:1,alt:6.5,d:'Fast and cheap. Hunts infantry and other helicopters.'},
-  heli:  {n:'Attack helicopter',cat:'air',bld:'hangar',m:190,e:70,t:18,hp:330,sp:12,r:1.4,rng:16,dmg:38,cd:1,w:'rocket',hit:'ga',vis:12,arm:'air',mv:3,flr:2,alt:7.5,d:'Hovers and hunts armor.'},
+  heli:  {n:'Attack helicopter',cat:'air',bld:'hangar',m:190,e:70,t:18,hp:330,sp:12,r:1.4,rng:16,dmg:38,cd:1,w:'rocket',hit:'ga',vis:12,arm:'air',mv:3,flr:2,alt:7.5,d:'Hovers and hunts armor. Its missiles rarely catch a jet.'},
   hheli: {n:'Heavy attack helicopter',cat:'air',bld:'hangar',m:310,e:110,t:26,hp:620,sp:10,r:1.6,rng:18,dmg:46,cd:.75,w:'rocket',hit:'ga',vis:12,arm:'air',mv:3,flr:3,alt:7.5,req:'data',d:'Armored, with twice the missiles.'},
   rescue:{n:'Rescue helicopter',cat:'air',bld:'hangar',m:90,e:30,t:11,hp:300,sp:13,r:1.4,vis:12,arm:'air',mv:3,flr:3,alt:6.5,heal:'inf',carry:8,sar:1,d:'Goes for shipwrecked sailors and downed airmen by itself. Takes a free medic and two special operatives along if they are near. Carries 8.'},
   theli: {n:'Transport helicopter',cat:'air',bld:'hangar',m:110,e:36,t:12,hp:380,sp:13,r:1.4,vis:10,arm:'air',mv:3,flr:2,alt:6.5,carry:12,d:'Lands 12 infantry anywhere, or drops them by parachute.'},
@@ -141,7 +141,7 @@ const BLDS = {
   wtower:  {n:'Watchtower',      w:1,h:1,m:55,e:5,t:1,hp:1500,vis:7,use:0,bar:1,carry:2,d:'Two infantry can man it and shoot farther. Best with snipers.'},
   sentry:  {n:'Sentry gun',      tab:'def',w:1,h:1,m:80,e:15,t:7, hp:600, vis:10,use:0.18,req:'barracks',gun:1,rng:15,dmg:11,cd:.16,wh:'mg',hit:'ga',d:'Holds the line against infantry.'},
   cannon:  {n:'Gun turret',      tab:'def',w:2,h:2,m:170,e:40,t:13,hp:1300,vis:11,use:0.37,req:'factory',gun:1,rng:19,dmg:85,cd:2,wh:'cannon',hit:'g',d:'Stops armor.'},
-  samsite: {n:'SAM site',        tab:'def',w:2,h:2,m:160,e:45,t:13,hp:800, vis:14,use:0.45,req:'data',gun:1,rng:30,dmg:120,cd:2.4,wh:'rocket',hit:'a',d:'Guards the sky.'},
+  samsite: {n:'SAM site',        tab:'def',w:2,h:2,m:160,e:45,t:13,hp:800, vis:14,use:0.45,req:'data',gun:1,rng:30,dmg:120,cd:2.4,wh:'rocket',hit:'a',d:'Guards the sky. Flares do not fool it.'},
   // civilian buildings: they stand on the map already and nobody can build them. cap = population they support.
   cottage: {n:'Cottage',         civ:1,w:2,h:2,hp:320,vis:4,cap:5},
   house:   {n:'Homes',           civ:1,w:2,h:2,hp:420,vis:4,cap:8},

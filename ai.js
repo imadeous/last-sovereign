@@ -348,6 +348,8 @@ const tooNear=(p,A,t)=>G.t<A.small&&G.players.some(q=>q!==p&&!q.dead&&hyp(t.x-q.
 // how much of the middle of the map is sea: decides whether a commander bothers with ships and landings
 const seaShare=()=>{if(G.seaS===undefined){let w=0,n=0;for(let y=N*.12|0;y<N*.88;y+=3)for(let x=N*.12|0;x<N*.88;x+=3){n++;if(G.T[y*N+x]===1)w++}G.seaS=w/n}return G.seaS};
 const seaGoing=A=>A.doc===DOC.sea||seaShare()>.19;
+// how near ships can get to a building we know of: looked up once, a few new ones each time, because it is slow far from the coast
+function shoreBy(A,b,o){const W=A.wet||(A.wet=new Map());let c=W.get(b.id);if(c===undefined){if(o.n<=0)return -2;o.n--;c=nearPass(1,cellOf(b.x,b.z),17);W.set(b.id,c)}return c}
 function seaWar(p,A,mine){if(G.t<A.seaT)return;A.seaT=G.t+[16,11,8][A.sk];const S=mine.filter(u=>u.d.mv===1&&u.d.dmg);if(!S.length)return;
   const dock=G.blds.find(b=>b.p===p&&b.k==='dockyard'&&b.done>=1);
   for(const u of S)if(dock&&u.hp<u.max*.42&&hyp(u.x-dock.x,u.z-dock.z)>16&&!(u.wt>G.t)){u.wt=G.t+45;orderMove([u],dock.x+rnd(8)-4,dock.z+dock.h*CS/2+3)} // the yard repairs them
@@ -361,9 +363,9 @@ function seaWar(p,A,mine){if(G.t<A.seaT)return;A.seaT=G.t+[16,11,8][A.sk];const 
   let e=null,bs=1e9;for(const o of A.u.values())if(o.e.d.mv===1&&!o.e.dead&&!shielded(o.e)){const d=hyp(o.x-B[0].x,o.z-B[0].z);if(d<bs&&d<110){bs=d;e=o}}
   if(e&&(B.length>1||e.e.d.m<=B[0].d.m)){orderMove(B,e.x,e.z,true);return}
   const D=B.filter(u=>u.k==='destro'),R=B.filter(u=>u.k!=='destro');
-  if(D.length&&S.length>1){let w=null,ws=-1e9;for(const o of A.b.values()){if(o.e.gone||o.e.d.wall||o.e.d.civ||shielded(o.e))continue;const c=nearPass(1,cellOf(o.x,o.z),17);if(c<0)continue;const v=(o.e.d.gun?150:o.e.d.makes||o.e.k==='power'?120:o.e.k==='hq'?90:60)-hyp(o.x-D[0].x,o.z-D[0].z)*.6-guns(A,cx(c),cz(c),21,false)*.12;if(v>ws){ws=v;w=[o,c]}}
+  if(D.length&&S.length>1){let w=null,ws=-1e9;const lim={n:3};for(const o of A.b.values()){if(o.e.gone||o.e.d.wall||o.e.d.civ||shielded(o.e))continue;const c=shoreBy(A,o.e,lim);if(c<0)continue;const v=(o.e.d.gun?150:o.e.d.makes||o.e.k==='power'?120:o.e.k==='hq'?90:60)-hyp(o.x-D[0].x,o.z-D[0].z)*.6-guns(A,cx(c),cz(c),21,false)*.12;if(v>ws){ws=v;w=[o,c]}}
     if(w){orderAttack(D,w[0].e);if(R.length)orderMove(R,D[0].x+(cx(w[1])-D[0].x)*.5,D[0].z+(cz(w[1])-D[0].z)*.5,true);return}}
-  if(R.length>2){let q=null,qs=1e9;for(const o of A.b.values())if(!o.e.gone&&!o.e.d.wall&&!o.e.d.civ&&!shielded(o.e)&&nearPass(1,cellOf(o.x,o.z),7)>=0){const d=hyp(o.x-R[0].x,o.z-R[0].z)+guns(A,o.x,o.z,20,false)*.15;if(d<qs){qs=d;q=o}}if(q)orderMove(R,q.x,q.z,true)}}
+  if(R.length>2){let q=null,qs=1e9;const lim={n:3};for(const o of A.b.values()){const c=o.e.gone||o.e.d.wall||o.e.d.civ||shielded(o.e)?-1:shoreBy(A,o.e,lim);if(c<0||hyp(cx(c)-o.x,cz(c)-o.z)>15)continue;const d=hyp(o.x-R[0].x,o.z-R[0].z)+guns(A,o.x,o.z,20,false)*.15;if(d<qs){qs=d;q=o}}if(q)orderMove(R,q.x,q.z,true)}}
 /* ---------- landings: a battalion goes by sea and comes ashore where nobody is waiting ---------- */
 const crafts=(p,A)=>G.units.filter(u=>u.p===p&&u.k==='lcraft'&&!u.dead&&!u.bt&&!u.cargo.length&&(u.o.t==='idle'||u.o.t==='move')&&u.hp>u.max*.5);
 function seaRaid(p,A,R,f,cap){if(!seaGoing(A)||G.t<(A.ldT||0))return false;const C=crafts(p,A);if(!C.length)return false;A.ldT=G.t+14;
