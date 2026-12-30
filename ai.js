@@ -45,7 +45,7 @@ function aiSee(p,A,mine){const S=A.see,t=G.t;S.fill(0);const all=p.reveal>t;
   for(const b of G.blds)if(b.p&&b.p!==p&&!b.d.wall&&(b.d.civ||!shielded(b))&&at(b.x,b.z)){const o=A.b.get(b.id);if(o)o.t=t,o.p=b.p;else A.b.set(b.id,{e:b,p:b.p,x:b.x,z:b.z,t})}
   for(const[id,o]of A.b)if((o.e.gone||o.e.p===p||!o.e.p)&&(at(o.x,o.z)||t-o.t>240))A.b.delete(id); // ruins stay on the map until someone looks again
   const m={inf:0,light:0,heavy:0,air:0,ship:0};let n=0;
-  for(const u of G.units)if(u.p!==p&&at(u.x,u.z)&&(!u.d.stealth||seenBy(p,u))){const o=A.u.get(u.id);if(o){o.x=u.x;o.z=u.z;o.t=t}else A.u.set(u.id,{e:u,p:u.p,x:u.x,z:u.z,t});if(u.d.dmg){m[u.arm]+=u.d.m;n+=u.d.m}}
+  for(const u of G.units)if(u.p!==p&&at(u.x,u.z)&&(!hid(u)||seenBy(p,u))){const o=A.u.get(u.id);if(o){o.x=u.x;o.z=u.z;o.t=t}else A.u.set(u.id,{e:u,p:u.p,x:u.x,z:u.z,t});if(u.d.dmg){m[u.arm]+=u.d.m;n+=u.d.m}}
   for(const q in A.foe)A.foe[q].seen=0;
   for(const[id,o]of A.u){if(o.e.dead||t-o.t>50){A.u.delete(id);continue}const f=A.foe[o.p.i]||(A.foe[o.p.i]={p:o.p,est:0,seen:0,x:0,z:0,base:false,grudge:0,lookT:-999});f.seen+=worth(o.e)}
   for(const q in A.foe){const f=A.foe[q];f.est=Math.max(f.seen,f.est*.997)}
@@ -94,7 +94,7 @@ const threatDir=(p,A)=>{const f=mainFoe(p,A);return A.hit&&G.t-A.hit.t<90?Math.a
 function mainFoe(p,A){let b=null,bs=1e9;for(const q in A.foe){const f=A.foe[q];if(!f.base)continue;const s=hyp(f.x-p.bx,f.z-p.bz)*(1+f.est/4000)/(1+f.grudge);if(s<bs){bs=s;b=f}}return b}
 const lack=b=>{const c={};for(const u of b.us){const r=ROLE[u.k];c[r]=(c[r]||0)+1}const o=[];for(const r in b.want){const n=b.want[r]-(c[r]||0);if(n>0)o.push([r,n])}return o};
 function join(b,u){b.us.push(u);u.bt=b;const a=rnd(6.28),q=2+rnd(5);u.pace=0;orderMove([u],b.x+Math.cos(a)*q,b.z+Math.sin(a)*q,true)}
-function dissolve(A,b){for(const u of b.us)if(u.bt===b){u.claim=0;u.bt=null;u.pace=0;u.st='normal'}b.us=[];b.st='gone'}
+function dissolve(A,b){for(const u of b.us)if(u.bt===b){u.claim=0;u.sneak=0;u.bt=null;u.pace=0;u.st='normal'}b.us=[];b.st='gone'}
 const learnB=(A,b,v)=>{if(!b.mis||b.mis==='strike')learn(A,b.k,v);if(b.tac)A.tac[b.tac]=clamp((A.tac[b.tac]||1)*v,.4,2.2)};
 const learn=(A,k,v)=>{A.learn[k]=clamp((A.learn[k]||1)*v,.35,2.6)};
 
@@ -117,6 +117,8 @@ function drive(p,A,b){const t=G.t-b.t;if(b.st==='form'||!b.us.length)return;cons
     if(n>us.length*(b.legs.length>1?.5:.72)||t>b.eta){b.legs.shift();b.t=G.t;if(b.legs.length)march(b,A);else{b.st='staged';for(const u of us)u.pace=0}return}
     if(hot>us.length*.4){const f=foes(A,mx,mz,34)+guns(A,mx,mz,24,false),me=power(us);if(f>me*1.7&&A.sk>0)return retreat(p,A,b)}
     if((G.tick+b.size)%120<15){const idle=us.filter(u=>u.o.t==='idle'&&hyp(u.x-S.x,u.z-S.z)>24);if(idle.length)deploy(idle,S.x,S.z,S.a,'column',true)}return}
+  if(b.mis==='covert'&&(b.st==='staged'||b.st==='march'&&(hyp(T.x-mx,T.z-mz)<72||us.some(u=>G.t-u.hitT<3)&&hyp(T.x-mx,T.z-mz)<130))){b.cop=startOp(us,{hint:T,far:110});b.st='covert';b.t=G.t;return}
+  if(b.st==='covert'){if(!b.cop||b.cop.end){if(b.cop&&b.cop.won)learnB(A,b,1.2);return withdraw(p,A,b)}return}
   if(b.mis==='recce'&&b.st==='staged'){if(t>10)withdraw(p,A,b);return}
   if((b.st==='march'||b.st==='staged')&&!b.mis&&A.sk>0&&!(b.drT>G.t)&&hyp(T.x-mx,T.z-mz)<120){b.drT=G.t+80;if(pool(p,'M')>80)launchDrone(us,T.x,T.z)}
   if(b.st==='staged'){const o=b.op,go=!o||o.go||o.bats.every(q=>!q.us.length||q.st==='staged'||q.st==='siege'||q.st==='assault'||q.st==='gone'||q.st==='home')||t>(A.sk>1?40:28);if(!go)return;if(o&&!o.go){o.go=true;o.goT=G.t}
@@ -171,11 +173,15 @@ function campaign(p,A,mine){const F=mainFoe(p,A),own=power(mine.filter(u=>u.d.mv
   if(A.phase==='invade'&&(!F||own<need*.8&&G.t-A.invT>60)&&G.t<A.calm+1500)A.phase='war';
   // small teams, one at a time
   if(A.phase==='build'){if(G.t>[420,330,260][A.sk]&&G.t>A.recT&&own>260){A.recT=G.t+[200,150,110][A.sk];recce(p,A,mine)}return}
-  if(G.t<A.smT||A.bats.filter(b=>b.mis&&b.mis!=='strike').length>=(A.sk>1?2:1))return;
+  if(F&&G.t>(A.cvT||0)&&!A.bats.some(b=>b.mis==='covert')){A.cvT=G.t+(covertTeam(p,A,mine,F)?[210,150,105][A.sk]*(.8+rnd(.5)):15)} // covert teams keep their own clock
+  if(G.t<A.smT||A.bats.filter(b=>b.mis&&b.mis!=='strike'&&b.mis!=='covert').length>=(A.sk>1?2:1))return;
   if(!F){recce(p,A,mine);A.smT=G.t+50;return}
   const L=[['recce',known?.4:2.2],['probe',prob<2?3:prob<4?1.4:.5],['hit',1.1+A.doc.w.raid*.55+(A.phase==='war'?.4:0)]].map(([k,w])=>[k,w*(A.tac[k]||1)*(k===A.lastS?.45:1)]),k=pickW(L);A.lastS=k;let ok=false;
   if(k==='recce')ok=recce(p,A,mine);else if(k==='probe')ok=probe(p,A,mine,F);else{const n=4+(A.sk>0&&G.R()<.4?2:0),T=softSpot(p,A,F,false,1);if(T){const b=party(p,A,mine,'hit',n);if(b){ok=!!send(p,A,b,T,null,true);if(!ok)dissolve(A,b)}}}
   A.smT=G.t+(ok?[95,65,45][A.sk]:12)*(.8+rnd(.5))}
+// a mixed handful of soldiers who work unseen near the enemy and choose their own targets
+function covertTeam(p,A,mine,F){const L=mine.filter(u=>u.arm==='inf'&&u.d.mv===0&&(u.d.dmg||u.k==='eng'&&!u.fixer||u.k==='medic')&&(!u.bt||u.bt.st==='form')&&!(u.claim>G.t)&&u.hp>u.max*.6&&!u.perch&&!u.tg&&!u.cop&&u.o.t!=='board'),us=[],k={};L.sort((a,b)=>b.d.m*(.6+rnd(.8))-a.d.m*(.6+rnd(.8)));for(const u of L)if(us.length<4+A.sk&&(k[u.k]||0)<2){us.push(u);k[u.k]=(k[u.k]||0)+1}if(us.length<4||us.filter(u=>u.d.dmg).length<3)return false;
+  const T=softSpot(p,A,F,false,1)||{x:F.x,z:F.z,p:F.p},b={k:'covert',mis:'covert',tac:'covert',us,want:{},size:us.length,st:'ready',t0:G.t,t:G.t,p0:power(us),x:p.bx,z:p.bz,op:null,T:null,sp:0,seen:false,lift:null};for(const u of us){if(u.bt)u.bt.us=u.bt.us.filter(o=>o!==u);u.bt=b;u.pace=0}A.bats.push(b);if(!send(p,A,b,T,null,true)){dissolve(A,b);return false}for(const u of us){u.sneak=1;u.st='quiet'}return true}
 function recce(p,A,mine){let b=null,bs=-1;const look=(x,z,w)=>{const v=(G.t-A.last[clamp(z/IC|0,0,IG-1)*IG+clamp(x/IC|0,0,IG-1)])*w;if(v>bs){bs=v;b=[x,z]}};for(let q=0;q<4;q++)if(q!==p.q)look((G.start[q][0]+.5)*CS,(G.start[q][1]+.5)*CS,1);for(const q in A.foe){const f=A.foe[q];if(f.base)look(f.x,f.z,1.6)}
   if(!b)return false;const u=party(p,A,mine,'recce',3);if(!u)return false;const r=send(p,A,u,{x:b[0],z:b[1]},null,true);if(!r){dissolve(A,u);return false}for(const o of u.us)o.st='quiet';return true}
 function probe(p,A,mine,F,side){const S=A.sec[F.p.i]||{},e=edgeOf(p,A,F);if(!e)return false;let a=side;if(a===undefined){const a0=Math.atan2(p.bz-e.z,p.bx-e.x);let bs=-1e9;for(let i=-3;i<=3;i++){const q=a0+i*.785,o=S[secOf(q)],s=(o?Math.min(500,G.t-o.t):420)-Math.abs(i)*70+rnd(90);if(s>bs){bs=s;a=q}}}

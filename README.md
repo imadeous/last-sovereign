@@ -23,6 +23,7 @@ The scripts share one global scope and load in this order.
 | `ai.js` | Enemy commander: recon, campaigns, counter-attacks |
 | `map.js` | Random map generation |
 | `orders.js` | Formations, stances and standing orders |
+| `covert.js` | Covert teams: drone, target choice, missions |
 | `wang.js` | Wang tile terrain without visible repeats |
 | `geo.js` | Geometry pages, levels of detail, ground mesh |
 | `models.js` | Unit, building and scenery models |

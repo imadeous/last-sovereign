@@ -185,7 +185,7 @@ const has=(p,k)=>!k||(p.cnt[k]||0)>0;
 
 /* ---------- units ---------- */
 function mkUnit(k,p,x,z){const d=UNITS[k],t=p.A.trait,h=p.tech[d.cat],m=s=>(t.cat===d.cat&&t.stat===s?t.m:1)*(s==='hp'?1+.18*h[1]:s==='dmg'?1+.15*h[0]:s==='sp'?1+.1*h[2]:s==='rng'?1+.04*h[0]:1);
-  const u={id:G.id++,k,d,p,x,z,px:x,pz:z,a:0,pa:0,ta:0,pta:0,y:0,hp:d.hp*m('hp'),max:d.hp*m('hp'),sp:d.sp*m('sp'),dmg:(d.dmg||0)*m('dmg'),rng:(d.rng||0)*m('rng'),arm:d.arm,cd:0,o:{t:'idle'},tg:null,stuck:0,xp:0,rank:0,moving:0,drop:0,landT:-9,val:0,hov:0,back2:null,sw:undefined,bt:null,pace:0,claim:0,perch:0,gb:null,gbT:0,fx:0,fz:0,cvT:0,cs:-1,cso:null,csT:0,csL:0,csIn:0,dash:0,st:'normal',fm:'',fp:0,hb:null,life:0,drT:0,scout:0,run:0,fixer:0,aid:null,aidT:0,adrift:0,para:0,team:0,wake:0,pose:0,pm:'auto',psT:0,stl:0,gait:0,wk:(G.id*1.7)%6.283,pz2:0,px0:x,pz0:z,jam:0,ws:0,avA:0,avK:1,sq:0,jx:0,jz:0,
+  const u={id:G.id++,k,d,p,x,z,px:x,pz:z,a:0,pa:0,ta:0,pta:0,y:0,hp:d.hp*m('hp'),max:d.hp*m('hp'),sp:d.sp*m('sp'),dmg:(d.dmg||0)*m('dmg'),rng:(d.rng||0)*m('rng'),arm:d.arm,cd:0,o:{t:'idle'},tg:null,stuck:0,xp:0,rank:0,moving:0,drop:0,landT:-9,val:0,hov:0,back2:null,sw:undefined,bt:null,pace:0,claim:0,perch:0,gb:null,gbT:0,fx:0,fz:0,cvT:0,cop:null,sneak:0,st0:'normal',copT:0,cp:null,cs:-1,cso:null,csT:0,csL:0,csIn:0,dash:0,st:'normal',fm:'',fp:0,hb:null,life:0,drT:0,scout:0,run:0,fixer:0,aid:null,aidT:0,adrift:0,para:0,team:0,wake:0,pose:0,pm:'auto',psT:0,stl:0,gait:0,wk:(G.id*1.7)%6.283,pz2:0,px0:x,pz0:z,jam:0,ws:0,avA:0,avK:1,sq:0,jx:0,jz:0,
     load:0,res:null,job:null,want:null,ref:null,back:0,wt:0,cargo:null,ammo:0,fly:0,home:null,pad:0,ext:0,rl:0,bank:0,los:undefined,noway:0,vx:0,vz:0,lx:undefined,lz:undefined,ax:undefined,az:undefined,shotT:-99,hitT:-99,dead:0,boarded:0,py:0,
     isB:0,isN:0,gone:0,w:0,h:0,rx:x,rz:z,ix:0,ry:0,gy:undefined,rb:0,odo:0,show:false};
   if(d.carry)u.cargo=[];if(d.plane){u.ammo=d.ammo;u.fly=0}else if(d.mv===3)u.y=d.alt;
@@ -265,7 +265,7 @@ function posture(u,dt){const d=u.d,c=cellOf(u.x,u.z);u.stl=u.moving?0:u.stl+dt;l
   if(u.para||u.adrift)w=0;else if(d.mv===2&&G.T[c]===1&&!G.gp[c])w=2; // swimming
   else if(u.pm!=='auto')w=u.pm==='stand'?0:u.pm==='prone'&&d.dmg?2:1;
   else if(u.stl>.45){const b=G.bg[c],near=alive(u.tg)?edist(u,u.tg):99,hot=G.t-u.hitT<5,act=near<=u.rng||G.t-u.shotT<2.5;
-    if(b&&b.k==='trench')w=0;else if((u.o.t==='aid'||u.o.t==='fix')&&u.o.e)w=1;else if(G.wc[c]||G.wb[c]&&act&&u.cs>=0)w=1;else if(act&&d.dmg&&G.pit.has(c))w=2;
+    if(u.cop&&u.cop.st!=='act')w=hot||u.cop.mi==='recon'&&u.cop.st==='watch'&&d.dmg?2:1;else if(b&&b.k==='trench')w=0;else if((u.o.t==='aid'||u.o.t==='fix')&&u.o.e)w=1;else if(G.wc[c]||G.wb[c]&&act&&u.cs>=0)w=1;else if(act&&d.dmg&&G.pit.has(c))w=2;
     else if(!d.dmg)w=hot?1:0;else if(act||hot)w=near<6||near<99&&isAir(u.tg)||u.k==='rock'||u.k==='gren'||u.st==='guer'?1:hot||u.k==='snipe'||u.k==='mgun'||u.st==='hold'?2:1;
     else w=u.st==='hold'||u.stl>4&&u.o.t==='guard'?1:0}
   if(w!==u.pose&&(!w||u.pm!=='auto'||G.t>u.psT)){u.pose=w;u.psT=G.t+1.6}}
@@ -314,7 +314,7 @@ function unload(a){if(!a.cargo)return;for(const u of a.cargo)u.perch=0;if(a.d.mv
 // an infantry team of three or more can send up one small drone; each operator needs time to recharge
 const teamOf=us=>us.filter(u=>u.arm==='inf'&&!u.perch&&!u.val&&u.k!=='spy');
 const DRONES=6,dronesUp=p=>G.units.reduce((n,u)=>n+(u.p===p&&u.k==='qdrone'?1:0),0);
-function launchDrone(us,x,z){const T=teamOf(us),l=T.find(u=>u.drT<G.t);if(T.length<3||!l)return null;const p=l.p,d=UNITS.qdrone;if(dronesUp(p)>=DRONES||!pay(p,d.m,d.e))return null;l.drT=G.t+50;const u=mkUnit('qdrone',p,l.x,l.z);u.y=u.py=1.3;u.a=u.pa=l.a;u.life=G.t+75;u.home=l;if(x===undefined){x=l.x+Math.cos(l.a)*24;z=l.z+Math.sin(l.a)*24}orderMove([u],clamp(x,4,WORLD-4),clamp(z,4,WORLD-4));return u}
+function launchDrone(us,x,z){const T=teamOf(us),l=T.find(u=>u.drT<G.t);if(us.filter(u=>u.arm==='inf').length<3||!l)return null;const p=l.p,d=UNITS.qdrone;if(dronesUp(p)>=DRONES||!pay(p,d.m,d.e))return null;l.drT=G.t+50;const u=mkUnit('qdrone',p,l.x,l.z);u.y=u.py=1.3;u.a=u.pa=l.a;u.life=G.t+75;u.home=l;if(x===undefined){x=l.x+Math.cos(l.a)*24;z=l.z+Math.sin(l.a)*24}orderMove([u],clamp(x,4,WORLD-4),clamp(z,4,WORLD-4));return u}
 function stop(us){for(const u of us){u.o={t:'idle'};u.tg=null;u.job=null}}
 
 /* ---------- economy and production ---------- */
@@ -425,9 +425,9 @@ function physics(u,dt){const d=u.d,pl=!!d.plane;if(pl&&(u.fly<1||u.y<3))return;i
 }
 
 /* ---------- combat ---------- */
-function seenBy(p,e){if(!e.d.stealth||e.isB)return true;let s=false;around(e.x,e.z,6,u=>{if(u.p===p)s=true});return s||G.t-(e.shotT??-9)<2;}
+function seenBy(p,e){if(e.isB)return true;const r=hid(e);if(!r)return true;let s=false;around(e.x,e.z,r,u=>{if(u.p===p)s=true});if(!s&&!e.d.stealth)for(const b of G.mil)if(b.p===p&&b.d.gun&&hyp(b.x-e.x,b.z-e.z)<r+1){s=true;break}return s||G.t-(e.shotT??-9)<2;}
 function acquire(u,r){let best=null,bs=-1;const w=DMG[u.d.wh||u.d.w];
-  around(u.x,u.z,r,e=>{if(e.p===u.p||!canHit(u,e)||shielded(e))return;const d=edist(u,e);if(d>r)return;if(u.d.min&&d<u.d.min)return;if(e.d.stealth&&!seenBy(u.p,e))return;
+  around(u.x,u.z,r,e=>{if(e.p===u.p||!canHit(u,e)||shielded(e))return;const d=edist(u,e);if(d>r)return;if(u.d.min&&d<u.d.min)return;if((e.d.stealth||e.sneak)&&!seenBy(u.p,e))return;
     const v=w[e.arm]*(e.d.dmg?2:1)*(1.6-d/r)*(1.3-.3*e.hp/e.max);if(v>bs){bs=v;best=e}});
   if(best)return best;
   if(u.d.hit.includes('g')){let bd=r;for(const b of G.mil){if(b.gone||b.p===u.p||Math.abs(b.x-u.x)>r+6||Math.abs(b.z-u.z)>r+6)continue;const d=edist(u,b)-(b.d.gun?6:0);if(d<bd&&edist(u,b)<=r&&!(u.d.min&&d<u.d.min)){bd=d;best=b}}}
@@ -572,7 +572,7 @@ function step(){if(!G)return;const dt=DT;G.t+=dt;G.tick++;G.fb=3;
   for(const p of G.players)if(!p.dead){const off=(p.offT||0)>G.t;const rest=Math.max(0,p.use-p.wind),on=Math.min(rest,p.grid),use=(on*.35+rest-on)*dt;p.em=1-Math.min(.4,Math.max(0,p.wind-p.use)*.07);p.boost=p.grid>rest&&!p.low?1+Math.min(.2,.08*p.cnt.power)+(p.indep?.15:0):1;if(p.cnt.hq){const k=p.rate.hq;p.res.met+=dt*k;p.res.oil+=dt*.8*k}
     if(pool(p,'E')>use)take(p,'oil','ura',use);const low=(pool(p,'E')<2&&rest>0)||off;if(low&&!p.low)say(p,off?'Energy grid sabotaged':'Energy is out. Production and defenses are failing',null,null,'warn');p.low=low;produce(p,dt);upTick(p,dt);
     if(!p.human&&(G.tick+p.i*4)%15===0)ai(p)}
-  formStep(dt);for(let i=0;i<U.length;i++){const u=U[i];if(u.dead)continue;think(u,dt);if(u.arm==="inf")posture(u,dt)}
+  covertStep();formStep(dt);for(let i=0;i<U.length;i++){const u=U[i];if(u.dead)continue;think(u,dt);if(u.arm==="inf")posture(u,dt)}
   for(let i=0;i<U.length;i++)if(!U[i].dead)physics(U[i],dt);
   stepShots(dt);defenses(dt);
   if(G.tick%4===0)townTick(dt*4);if(G.tick%15===0)civTick(1);if(G.tick%6===0)fogTick();
