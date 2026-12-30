@@ -319,9 +319,11 @@ function stop(us){for(const u of us){u.o={t:'idle'};u.tg=null;u.job=null}}
 /* ---------- the sea as a road: landing craft and boats meet people at a beach and put them ashore on another ---------- */
 // which cells of water, and which of land, hang together
 function seaLab(){if(G.lab&&G.lab.v===G.ver)return G.lab;const f=P=>{const L=new Int16Array(N*N),st=[];let id=0;for(let c=0;c<N*N;c++){if(!P[c]||L[c])continue;id=Math.min(id+1,32000);L[c]=id;st.push(c);while(st.length){const q=st.pop();for(const k of[q-1,q+1,q-N,q+N])if(P[k]&&!L[k]){L[k]=id;st.push(k)}}}return L};return G.lab={v:G.ver,S:f(G.np),L:f(G.gp)}}
+// a big hull needs a shore without houses or piers in the way
+const pier=c=>{for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const b=G.bg[c+j*N+i];if(b&&!b.d.soft)return true}return false};
 // the water cell nearest to (x,z) that touches land. u: the craft that has to get there, land: number of the land it must touch (0 any), off: places already taken
 function beachAt(x,z,u,land=0,R=40,off=[]){const Q=seaLab(),c0=nearPass(1,cellOf(u.x,u.z),6),X=clamp(x/CS|0,2,N-3),Y=clamp(z/CS|0,2,N-3);if(c0<0)return null;const sea=Q.S[c0];let b=null,bd=1e9;
-  for(let r=0;r<=R&&r*r<=bd;r++)for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i+=(j===-r||j===r)?1:2*r||1){const a=X+i,e=Y+j;if(a<2||e<2||a>N-3||e>N-3)continue;const c=e*N+a,d=i*i+j*j;if(d>=bd||Q.S[c]!==sea)continue;
+  for(let r=0;r<=R&&r*r<=bd;r++)for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i+=(j===-r||j===r)?1:2*r||1){const a=X+i,e=Y+j;if(a<2||e<2||a>N-3||e>N-3)continue;const c=e*N+a,d=i*i+j*j;if(d>=bd||Q.S[c]!==sea)continue;if(u.d.hl>2.5&&pier(c))continue;
       for(const k of[c-1,c+1,c-N,c+N])if(G.gp[k]&&G.T[k]===0&&(!land||Q.L[k]===land)&&!off.some(o=>hyp(o.x-cx(c),o.z-cz(c))<4.4)){b={x:cx(c),z:cz(c),bc:k};bd=d;break}}
   return b}
 const landOf=(x,z)=>{const c=nearPass(0,cellOf(x,z),6);return c<0?0:seaLab().L[c]};
@@ -338,8 +340,8 @@ function orderLand(us,x,z){const T=[],c=cellOf(x,z),dry=G.T[c]!==1,L=dry?landOf(
 function beach(u,dt){const o=u.o,bx=cx(o.bc),bz=cz(o.bc);if(o.st==='go'){const d=hyp(o.x-u.x,o.z-u.z);if(d<1.3||d<6&&u.sq>.3){o.st='turn';o.w=0}else{go(u,{x:o.x,z:o.z,key:'c'+cellOf(o.x,o.z)},dt);if(u.noway&&G.t-o.t0>4||G.t-o.t0>240)u.o={t:'idle'}}return}
   o.w+=dt;if(o.st==='turn'){const da=angd(u.a,DM.atan2(bz-u.z,bx-u.x));u.a+=clamp(da,-1.3*dt,1.3*dt);if(Math.abs(da)<.12||o.w>3){o.st='out';o.w=u.d.lift?-.9:0;emit('ramp',{x:u.x,z:u.z,u})}return}
   if(o.w<0)return;
-  if(u.cargo.length){const m=u.cargo.shift(),lab=seaLab().L,L=lab[o.bc],X=o.bc%N,Y=o.bc/N|0;let c=-1;o.w=m.arm==='inf'?-.22:-.8;
-    for(let r=0;r<7&&c<0;r++)for(let j=-r;j<=r&&c<0;j++)for(let i=-r;i<=r;i++){if(Math.max(Math.abs(i),Math.abs(j))!==r||X+i<2||Y+j<2||X+i>N-3||Y+j>N-3)continue;const k=(Y+j)*N+X+i;if(lab[k]!==L||G.T[k]!==0||G.bg[k])continue;let ok=true;around(cx(k),cz(k),4,q=>{if(q.d.mv!==3&&q!==u&&hyp(q.x-cx(k),q.z-cz(k))<q.d.hl+m.d.hl)ok=false});if(ok){c=k;break}}
+  if(u.cargo.length){const m=u.cargo.shift(),lab=seaLab().L,L=lab[o.bc],X=o.bc%N,Y=o.bc/N|0,rl=u.d.hl+m.d.hl+.6,fx=u.x+DM.cos(u.a)*rl,fz=u.z+DM.sin(u.a)*rl;let c=-1,bd=1e9;o.w=m.arm==='inf'?-.22:-.8; // the free spot nearest to the foot of the ramp
+    for(let j=-7;j<=7;j++)for(let i=-7;i<=7;i++){if(X+i<2||Y+j<2||X+i>N-3||Y+j>N-3)continue;const k=(Y+j)*N+X+i;const q0=hyp(cx(k)-fx,cz(k)-fz);if(q0>=bd||lab[k]!==L||G.T[k]!==0||G.bg[k]||hyp(cx(k)-u.x,cz(k)-u.z)<u.d.hl+m.d.hl*.8)continue;let ok=true;around(cx(k),cz(k),4,q=>{if(q.d.mv!==3&&q!==u&&hyp(q.x-cx(k),q.z-cz(k))<q.d.hl+m.d.hl)ok=false});if(ok){c=k;bd=q0}}
     if(c<0)c=o.bc;m.boarded=0;m.perch=0;m.x=m.px=cx(c);m.z=m.pz=cz(c);m.y=m.py=0;m.a=m.pa=m.ta=m.pta=u.a;m.o={t:'idle'};m.tg=null;m.los=undefined;m.ax=m.x;m.az=m.z;G.units.push(m);if(u.d.sar){m.sarB=null;if(m.adrift)m.adrift=0}o.out.push(m);return}
   if(o.w<.5)return;const L=o.out.filter(m=>!m.dead&&m.o.t==='idle');if(o.tx!==undefined&&L.length)orderMove(L,o.tx,o.tz,true);u.o={t:'idle'};u.ax=u.x;u.az=u.z}
 
