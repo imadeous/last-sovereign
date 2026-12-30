@@ -36,6 +36,7 @@ The scripts share one global scope and load in this order.
 | `wang.js` | Wang tile terrain without visible repeats |
 | `geo.js` | Geometry pages, levels of detail, ground mesh |
 | `models.js` | Unit, building and scenery models |
+| `homes.js`, `towns.js` | Settlement buildings; streets, gardens, highways and town life |
 | `view.js` | Rendering, water, smoke and explosions |
 | `scars.js` | Craters and flying debris |
 | `sound.js` | Synthesised sounds and running loops |
