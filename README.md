@@ -29,3 +29,7 @@ The scripts share one global scope and load in this order.
 | `view.js` | Rendering, water, smoke and explosions |
 | `scars.js` | Craters and flying debris |
 | `ui.js` | Controls, HUD, menus and the main loop |
+
+## License
+
+[MIT](LICENSE)
