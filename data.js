@@ -98,7 +98,7 @@ const UNITS = {
   bomber:{n:'Bomber',           cat:'air',bld:'aero',m:320,e:130,t:28,hp:420,sp:19,r:2,rng:14,dmg:190,cd:.12,w:'he',hit:'g',vis:11,arm:'air',mv:3,alt:13,plane:1,ammo:5,spl:4.5,d:'Drops a line of bombs in one pass. Levels buildings, towns and bridges.'},
   sbomb: {n:'Stealth bomber',   cat:'air',bld:'aero',m:520,e:210,t:42,hp:420,sp:19,r:2.6,rng:14,dmg:245,cd:.06,w:'he',hit:'g',vis:12,arm:'air',mv:3,alt:15,plane:1,ammo:8,spl:5,stealth:1,req:'data',d:'Almost invisible until its bombs fall.'},
 
-  patrol:{n:'Patrol boat',      cat:'nav',m:70, e:18,t:9,  hp:260, sp:10,r:1.2,rng:14,dmg:11,cd:.2,w:'mg',   hit:'ga',vis:12,arm:'ship',mv:1,tur:1,gx:[.62,.9],d:'Fast RHIB for raids and scouting.'},
+  patrol:{n:'Patrol boat',      cat:'nav',m:70, e:18,t:9,  hp:260, sp:10,r:1.2,rng:14,dmg:11,cd:.2,w:'mg',   hit:'ga',vis:12,arm:'ship',mv:1,tur:1,gx:[.62,.9],d:'Fast open boat for raids and scouting.'},
   rboat: {n:'Rescue boat',      cat:'nav',m:60, e:14,t:8,  hp:300, sp:11,r:1.3,vis:13,arm:'ship',mv:1,heal:'inf',carry:10,sar:1,d:'Unarmed. Pulls people out of the water by itself and fetches airmen near the shore, with a medic and special operatives if they are near.'},
   lcraft:{n:'Landing craft',    cat:'nav',m:110,e:24,t:12, hp:700, sp:7.4,r:2,vis:9,arm:'ship',mv:1,carry:18,lift:1,d:'Carries 3 vehicles or 18 infantry across the sea. Select troops and tap it to load, then tap any shore to land them. Unarmed, so send an escort.'},
   cutter:{n:'Cutter',           cat:'nav',m:180,e:40,t:17, hp:750, sp:7.4,r:2.2,rng:18,dmg:24,cd:.3,w:'flak',  hit:'ga',vis:14,arm:'ship',mv:1,tur:1,gx:[1.95,1.4],d:'Escort ship. Strong against aircraft.'},
