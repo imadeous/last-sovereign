@@ -42,6 +42,7 @@ The scripts share one global scope and load in this order.
 | `scars.js` | Craters and flying debris |
 | `sound.js` | Synthesised sounds and running loops |
 | `lobby.js` | Host and join by match ID |
+| `tilt.js` | Tilt-shift depth of field over the finished picture |
 | `ui.js` | Controls, HUD, menus and the main loop |
 
 ## License
