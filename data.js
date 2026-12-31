@@ -120,11 +120,11 @@ const BLDS = {
   power:   {n:'Power plant',     tab:'bld',w:4,h:3,m:170,e:15,t:14,hp:1200,vis:8,use:0, req:'refOil',d:'Cuts the fuel your base burns by 65%, up to its capacity. Spare power speeds up all production.'},
   ware:    {n:'Warehouse',       tab:'bld',w:4,h:3,m:180,e:25,t:14,hp:1300,vis:9,use:0.2,req:'refMet',store:1,d:'Trucks can unload any resource here, so place it near far deposits. Uranium and REM in good storage last 25% longer.'},
   depot:   {n:'Fuel shed',       tab:'bld',w:3,h:2,m:110,e:20,t:10,hp:650,vis:8,use:0,req:'refOil',d:'Pipes fuel from your refinery to liberated settlements nearby. Fuel lifts trust and speeds up their economy, and uses a little of your oil.'},
-  grid:    {n:'Distribution station',tab:'bld',w:2,h:2,m:90,e:20,t:9,hp:600,vis:8,use:0,req:'power',d:'Sends power to liberated settlements nearby. Connects by itself to your power plant and your nearest wind farm. Power wins trust and restarts their economy.'},
+  grid:    {n:'Distribution station',tab:'bld',w:2,h:2,m:90,e:20,t:9,hp:600,vis:8,use:0,req:'power',d:'Sends power to liberated settlements nearby. Connects by itself to the nearest power source: a power plant, a wind farm or another station. Each jump from station to station loses a quarter of the output. Power wins trust and restarts their economy.'},
   barracks:{n:'Barracks',        tab:'bld',w:3,h:2,m:110,e:20,t:10,hp:900, vis:8,use:0.22,req:'refMet',makes:1,d:'Trains infantry.'},
   factory: {n:'Factory',         tab:'bld',w:4,h:3,m:220,e:50,t:17,hp:1500,vis:8,use:0.6, req:'refOil',makes:1,d:'Builds vehicles.'},
   data:    {n:'Data center',     tab:'bld',w:3,h:3,m:240,e:90,t:20,hp:900, vis:20,use:1.2,req:'factory',d:'Radar with a long view around it. Unlocks advanced units.'},
-  cpost:   {n:'Command post',    tab:'bld',w:2,h:2,m:130,e:30,t:14,hp:1100,vis:13,use:0.2,req:'barracks',d:'Extends the area you can build in. Place it at the edge of your range, then build around it.'},
+  cpost:   {n:'Command post',    tab:'bld',w:2,h:2,m:130,e:30,t:14,hp:1100,vis:13,use:0.2,req:'barracks',d:'Extends the area you can build in. Place it at the edge of your range or in any liberated settlement, then build around it. A settlement with a post trusts you more and minds industry less.'},
   hospital:{n:'Hospital',        tab:'bld',w:3,h:3,m:150,e:40,t:14,hp:900, vis:8,use:0.45, req:'barracks',d:'Heals infantry nearby.'},
   hangar:  {n:'Hangar',          tab:'bld',w:3,h:3,m:230,e:70,t:18,hp:1000,vis:9,use:0.6, req:'factory',makes:1,d:'Builds helicopters and drones. Room for 6, 8 at level 2, 10 at level 3.'},
   aero:    {n:'Aerodrome',       tab:'bld',w:6,h:4,m:340,e:120,t:24,hp:1300,vis:12,use:0.9,req:'data',makes:1,pads:6,d:'Builds and rearms jets and transport planes. Parking for 6, 8 at level 2, 10 at level 3. No free place, no new plane.'},
@@ -174,6 +174,9 @@ const TABS = [['bld','Base'],['def','Defense'],['inf','Infantry'],['veh','Vehicl
 
 // Upgrades. Buildings go from level 1 to 3. Unit upgrades apply to every unit of that kind, old and new.
 const LVL=b=>1+.35*(b.lvl-1);
+// a station fed by another station passes on less at every jump
+const HOP_OUT=.75,HOP_MIN=.4,hopOut=n=>{let o=1;while(n-->0)o*=HOP_OUT;return Math.max(HOP_MIN,o)};
+const POST_R=8, POST_Z=14; // cells beyond the houses: where a command post still counts as in the settlement, and how far its influence lets you build
 const GRID=2.4; // energy per second one power plant can carry
 const upCost=b=>({m:Math.round((b.d.m||320)*.7*b.lvl),e:Math.round((b.d.e||90)*1.1*b.lvl),t:Math.round((b.d.t||22)*(.8+.5*b.lvl))});
 const UPTEXT={ware:'uranium and REM last another 10% longer',hq:'longer building queue (3, then 5), builds 20% faster, wider range',cpost:'wider range',refMet:'35% more from every load',refOil:'35% more from every load',refUra:'35% more from every load',power:'35% more capacity',depot:'wider reach, faster recovery',barracks:'trains 35% faster',factory:'builds 35% faster',hangar:'room for 2 more, builds 35% faster',aero:'parking for 2 more, builds and rearms 35% faster',dockyard:'builds 35% faster',data:'35% faster unit upgrades, wider radar',hospital:'heals 35% faster and farther',sentry:'25% more damage, longer range',cannon:'25% more damage, longer range',samsite:'25% more damage, longer range'};

@@ -148,8 +148,10 @@ function canPlace(k,p,x,y){const d=BLDS[k];let sea=0,land=0;
   const zt=zoneOf(x+d.w/2,y+d.h/2,1);if(zt&&d.gun)return false; // no weapons among civilians
   if(!d.bar&&!d.civ)for(let yy=y;yy<y+d.h;yy++)for(let xx=x;xx<x+d.w;xx++)if(G.hw[yy*N+xx])return false;
   if(k==='grid'||k==='depot'||k==='hospital'||k==='aero'||d.bar)for(const t of G.towns)if(!t.wk&&t.p===p&&hyp(x-t.cx,y-t.cy)<KIND[t.kind].zone+14)return true;
+  if(k==='cpost')for(const t of G.towns)if(!t.wk&&t.p===p&&t.blds.length&&hyp((x+d.w/2)*CS-t.x,(y+d.h/2)*CS-t.z)<(KIND[t.kind].zone+POST_R)*CS)return true; // a post in a settlement of ours needs no link to the base
   return inCmd(k,p,x,y);}
-function inCmd(k,p,x,y){const d=BLDS[k],m=d.sea?14:d.bar?12:k==='cpost'?8:0;for(const b of G.blds)if(b.p===p&&(b.k==='hq'||b.k==='cpost')&&b.done>=1&&hyp(b.x/CS-x-d.w/2,b.z/CS-y-d.h/2)<=cmdR(b)+m)return true;return false}
+function inCmd(k,p,x,y){const d=BLDS[k],m=d.sea?14:d.bar?12:k==='cpost'?8:0;for(const b of G.blds)if(b.p===p&&(b.k==='hq'||b.k==='cpost')&&b.done>=1&&hyp(b.x/CS-x-d.w/2,b.z/CS-y-d.h/2)<=cmdR(b)+m)return true;
+  for(const t of G.towns)if(t.post&&t.p===p&&!t.post.gone&&t.post.p===p&&hyp(t.x/CS-x-d.w/2,t.z/CS-y-d.h/2)<=KIND[t.kind].zone+POST_Z+m)return true;return false}
 // finished buildings wait for a spot while the next one in the queue goes on
 const isReady=(p,k)=>p.que[queOf(k)].some(o=>o.k===k&&o.f>=1),nextReady=(p,t)=>{const o=p.que[t].find(o=>o.f>=1);if(o)p.ready[t]=o.k;else delete p.ready[t]};
 function place(p,k,x,y){const tab=BLDS[k].tab;const q=p.que[tab],i=q.findIndex(o=>o.k===k&&o.f>=1);if(i<0||!canPlace(k,p,x,y))return false;

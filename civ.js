@@ -51,26 +51,34 @@ function harm(b,by,amt){const p=by&&by.p,t=b.town;if(!t||t.wk||!p)return;const a
   if(t.p&&t.p!==p)t.fear=G.t}
 // a station also ties into its owner's nearest wind farm, and the farm's output is shared between the settlements on it
 const farmGen=f=>f.blds.reduce((n,b)=>n+(b.done>=1&&!b.gone&&b.hp>0?b.d.gen||0:0),0);
-function windLinks(){const F=G.towns.filter(f=>f.wk&&f.p&&(f.out=farmGen(f))>0);for(const f of F)f.left=f.out;for(const b of G.blds)if(b.k==='grid'&&b.p){let w=null,wd=1e9;if(b.done>=1)for(const f of F)if(f.p===b.p){const d=hyp(f.x-b.x,f.z-b.z);if(d<wd){wd=d;w=f}}b.wf=w}}
-function civTick(dt){windLinks();const U=new Map();for(const p of G.players)U.set(p,{sum:0,n:0,free:0,fuel:[],grid:[],loud:[],hosp:[],aero:[],bar:[]});
-  for(const b of G.blds){const o=b.p&&U.get(b.p);if(!o||b.done<1)continue;if(b.k==='grid')o.grid.push(b);else if(b.k==='depot')o.fuel.push(b);else if(b.k==='hospital')o.hosp.push(b);else if(b.k==='aero')o.aero.push(b);else if(b.d.bar)o.bar.push(b);if(LOUD[b.k])o.loud.push(b)}
+// stations join the nearest source one after another: a plant or farm itself, or a station that is already fed. No loops, and every line leads back to a source
+const fedBy=(roots,fed,x,z,hop)=>{let s=null,d=1e9,h=0;for(const r of roots){const q=hyp(r.x-x,r.z-z);if(q<d){d=q;s=r;h=0}}for(const b of fed){const q=hyp(b.x-x,b.z-z);if(q<d){d=q;s=b;h=b[hop]+1}}return s&&{s,d,h}};
+function feed(S,roots,src,hop){const L=[...S],fed=[];for(const b of L){b[src]=null;b[hop]=0}while(L.length){let bi=-1,be=null;for(let i=0;i<L.length;i++){const f=fedBy(roots,fed,L[i].x,L[i].z,hop);if(f&&(!be||f.d<be.d)){be=f;bi=i}}if(bi<0)break;const b=L.splice(bi,1)[0];b[src]=be.s;b[hop]=be.h;fed.push(b)}return fed}
+const stations=p=>G.blds.filter(b=>b.k==='grid'&&b.p===p&&b.done>=1),plants=p=>G.blds.filter(b=>b.k==='power'&&b.p===p&&b.done>=1);
+// what a new station here would hang on
+function feedAt(p,x,z){const S=stations(p),a=fedBy(plants(p),S.filter(b=>b.src),x,z,'hop'),b=fedBy(G.towns.filter(f=>f.wk&&f.p===p&&f.out>0),S.filter(b=>b.wsrc),x,z,'whop');return!a?b:!b?a:b.h<a.h||b.h===a.h&&b.d<a.d?b:a}
+const stOut=b=>Math.max(b.src?hopOut(b.hop):0,b.wf?hopOut(b.whop):0);
+function windLinks(){const F=G.towns.filter(f=>f.wk&&f.p&&(f.out=farmGen(f))>0);for(const f of F)f.left=f.out;for(const b of G.blds)if(b.k==='grid')b.wf=b.src=b.wsrc=null;
+  for(const p of G.players){const S=stations(p);if(!S.length)continue;feed(S,plants(p),'src','hop');for(const b of feed(S,F.filter(f=>f.p===p),'wsrc','whop'))b.wf=b.wsrc.wk?b.wsrc:b.wsrc.wf}}
+function civTick(dt){windLinks();const U=new Map();for(const p of G.players)U.set(p,{sum:0,n:0,free:0,post:[],fuel:[],grid:[],loud:[],hosp:[],aero:[],bar:[]});
+  for(const b of G.blds){const o=b.p&&U.get(b.p);if(!o||b.done<1)continue;if(b.k==='grid')o.grid.push(b);else if(b.k==='cpost')o.post.push(b);else if(b.k==='depot')o.fuel.push(b);else if(b.k==='hospital')o.hosp.push(b);else if(b.k==='aero')o.aero.push(b);else if(b.d.bar)o.bar.push(b);if(LOUD[b.k])o.loud.push(b)}
   const near=(L,t,r)=>{let n=0;for(const b of L)if(hyp(b.x-t.x,b.z-t.z)<r*CS)n+=LOUD[b.k]||1;return n};
-  for(const t of G.towns){if(t.wk||!t.blds.length)continue;const p=t.p;if(!p){t.eco=Math.max(0,t.eco-dt*.1);t.lit=t.windy=false;t.depot=null;t.fuelled=false;continue}
-    const o=U.get(p),K=KIND[t.kind],Z=K.zone,g=o.grid.find(b=>hyp(b.x-t.x,b.z-t.z)<GRID_R*CS);t.grid=g||null;const wf=g&&g.wf,q=demand(t);t.windy=!!wf&&wf.left>=q&&!((p.offT||0)>G.t);if(t.windy)wf.left-=q;t.lit=!!g&&(t.windy||!p.low&&!!p.cnt.power);
+  for(const t of G.towns){if(t.wk||!t.blds.length)continue;const p=t.p;if(!p){t.eco=Math.max(0,t.eco-dt*.1);t.lit=t.windy=false;t.pw=0;t.depot=null;t.post=null;t.fuelled=false;continue}
+    const o=U.get(p),K=KIND[t.kind],Z=K.zone,g=o.grid.reduce((a,b)=>hyp(b.x-t.x,b.z-t.z)<GRID_R*CS&&(!a||stOut(b)>stOut(a))?b:a,null);t.grid=g;t.post=o.post.find(b=>hyp(b.x-t.x,b.z-t.z)<(Z+POST_R)*CS)||null;const wf=g&&g.wf,q=demand(t);t.windy=!!wf&&wf.left>=q&&!((p.offT||0)>G.t)&&(!g.src||p.low||g.whop<=g.hop);if(t.windy)wf.left-=q;t.lit=!!g&&(t.windy||!p.low&&!!g.src);t.pw=!t.lit?0:hopOut(t.windy?g.whop:g.hop);
     let fd=null,fq=1e9;for(const b of o.fuel){const q=hyp(b.x-t.x,b.z-t.z);if(q<(FUEL_R+(b.lvl-1)*6)*CS&&q<fq){fq=q;fd=b}}t.depot=fd;t.fuelled=!!fd&&!!(p.cnt.refOil||p.cnt.refUra)&&p.res.oil>5;if(t.fuelled)p.res.oil-=K.w*.03*dt;
-    const w=t.why={};w.fuel=t.fuelled?9:0;w.power=t.lit?18:G.t-t.since<240?0:-22;w.walls=Math.min(14,near(o.bar,t,Z+7)*.8);w.care=near(o.hosp,t,Z+16)?10:0;w.air=near(o.aero,t,Z+26)?4:0;w.noise=-Math.min(46,near(o.loud,t,Z+6)*11);w.road=t.linked?6:0;w.war=G.t-(t.fear||-99)<40?-14:0;
-    const goal=clamp(50+w.power+w.fuel+w.walls+w.care+w.air+w.noise+w.road+w.war,0,100);t.acc=clamp(t.acc+clamp(goal-t.acc,-.32*dt,.26*dt),t.free?35:0,100);
-    const up=t.lit&&t.acc>45?(.12+(t.linked?.1:0)+(t.ferry?.06:0)+(t.fuelled?.07+(t.depot.lvl-1)*.02:0))*(t.acc/70):-.12;t.eco=clamp(t.eco+up*dt,0,100);
+    const w=t.why={};w.fuel=t.fuelled?9:0;w.power=t.lit?18*t.pw:G.t-t.since<240?0:-22;w.walls=Math.min(14,near(o.bar,t,Z+7)*.8);w.care=near(o.hosp,t,Z+16)?10:0;w.air=near(o.aero,t,Z+26)?4:0;w.post=t.post?10:0;w.noise=-Math.min(46,near(o.loud,t,Z+6)*11)*(t.post?.5:1);w.road=t.linked?6:0;w.war=G.t-(t.fear||-99)<40?-14:0;
+    const goal=clamp(50+w.power+w.fuel+w.walls+w.care+w.air+w.noise+w.road+w.war+w.post,0,100);t.acc=clamp(t.acc+clamp(goal-t.acc,-.32*dt,.26*dt),t.free?35:0,100);
+    const up=t.lit&&t.acc>45?(.12+(t.linked?.1:0)+(t.ferry?.06:0)+(t.fuelled?.07+(t.depot.lvl-1)*.02:0))*(t.acc/70)*t.pw:-.12;t.eco=clamp(t.eco+up*dt,0,100);
     if(!t.free&&t.eco>=100&&t.acc>=65){t.free=true;say(p,t.n+' is independent again',t.x,t.z,'ready')}if(t.free)o.free++;
     const inc=K.w*t.eco*.0042*(t.linked?1.25:1)*(t.free?1.4:1)*dt;p.res.met+=inc;p.res.oil+=inc*.6;o.sum+=t.eco*K.w;o.n+=K.w;
-    if(t.lit&&t.acc>40&&G.t-(t.fear||-99)>45){t.mend=(t.mend||0)+dt;for(const b of t.blds)if(b.hp<b.max)b.hp=Math.min(b.max,b.hp+dt*6); // people repair, then rebuild
+    if(t.lit&&t.acc>40&&G.t-(t.fear||-99)>45){t.mend=(t.mend||0)+dt*t.pw;for(const b of t.blds)if(b.hp<b.max)b.hp=Math.min(b.max,b.hp+dt*6*t.pw); // people repair, then rebuild
       if(t.mend>38){t.mend=0;const s=t.plan.find(s=>!t.blds.some(b=>b.slot===s));if(s){const d=BLDS[s[0]];let ok=true;for(let j=0;j<d.h;j++)for(let i=0;i<d.w;i++)if(G.bg[(s[2]+j)*N+s[1]+i])ok=false;for(const u of G.units)if(u.d.mv!==3&&u.x/CS>=s[1]&&u.x/CS<s[1]+d.w&&u.z/CS>=s[2]&&u.z/CS<s[2]+d.h)ok=false;if(ok){const b=raise(t,s,p);b.done=.02;b.slow=6;rebuildNav();recount()}}}}
     if(t.acc<=0&&!t.home){lose(t,p);continue}if(t.acc<22&&!t.cry&&G.t>60){t.cry=1;say(p,t.n+' is losing faith in us',t.x,t.z,'warn')}else if(t.acc>35)t.cry=0}
   // guilt is paid one settlement at a time
   for(const p of G.players){const o=U.get(p);p.eco=o.n?o.sum/Math.max(o.n,6):0;p.free=o.free;if(!p.indep&&o.free>=FREE_GOAL){p.indep=true;say(p,'The economy stands again. Our people are truly independent',null,null,'ready')}
     if(p.guilt>0&&!p.dead){let t=p.shame;if(!t||t.p!==p||p.shameN<=0){const L=G.towns.filter(q=>!q.wk&&q.p===p&&q.blds.length&&q!==t).sort((a,b)=>b.acc-a.acc);t=p.shame=L[0]||(t&&t.p===p?t:null);p.shameN=16;if(t)say(p,'News of civilian deaths reaches '+t.n,t.x,t.z,'warn')}if(t){const k=Math.min(p.guilt,.9*dt);t.acc=Math.max(t.free?35:0,t.acc-k);p.guilt-=k;p.shameN-=k}else p.guilt=0}}
   recount();joinUp()}
-function lose(t,p){t.p=null;t.prog=0;t.by=null;t.acc=0;t.lit=false;t.depot=null;t.fuelled=false;t.shun=p;t.shunT=G.t+50;for(const b of t.blds)b.p=null;for(const l of G.links)if(l.a===t||l.b===t)l.dead=1;recount();say(p,t.n+' has turned us away. It must be liberated again',t.x,t.z,'warn')}
+function lose(t,p){t.p=null;t.prog=0;t.by=null;t.acc=0;t.lit=false;t.pw=0;t.depot=null;t.post=null;t.fuelled=false;t.shun=p;t.shunT=G.t+50;for(const b of t.blds)b.p=null;for(const l of G.links)if(l.a===t||l.b===t)l.dead=1;recount();say(p,t.n+' has turned us away. It must be liberated again',t.x,t.z,'warn')}
 function freed(t,p,old){t.acc=old?34:46;t.since=G.t;t.fear=-99;t.free=false;t.eco=Math.max(t.eco||0,6)}
 
 /* ---------- highways and ferry lanes ---------- */
