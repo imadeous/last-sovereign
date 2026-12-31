@@ -7,7 +7,7 @@
 //    least recently used ones make room. Until a page arrives, the always-loaded coarse version is drawn.
 // 4. Each frame picks the coarsest level whose error stays under about one pixel, skips clusters that are off screen,
 //    and draws everything in one call. If the triangle budget is passed, the allowed error grows a little.
-const ERR=[.006,.018,.054,.162,.486,1.46], ROOT=3, CT=85, CV=CT*3;
+const ERR=[.0035,.013,.046,.162,.486,1.46], ROOT=3, CT=85, CV=CT*3;
 const AX={x:[1,0,0],y:[0,1,0],z:[0,0,1]};
 const vsub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],vlen=a=>Math.hypot(a[0],a[1],a[2]),vnrm=a=>{const l=vlen(a)||1;return[a[0]/l,a[1]/l,a[2]/l]},vcr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],vdot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const mad=(p,a,s)=>[p[0]+a[0]*s,p[1]+a[1]*s,p[2]+a[2]*s];
@@ -19,7 +19,7 @@ const mad=(p,a,s)=>[p[0]+a[0]*s,p[1]+a[1]*s,p[2]+a[2]*s];
 // people: 8 thigh, 9 shin, 10 body, 11 swinging arm, 12 head, 13 both arms with the weapon. Their joints are worked out together in VS_VIRT
 const ANI={n:1,map:new Map(),data:new Float32Array(256*32*4),tex:null,id(r){const k=r.map(v=>Math.round(v*1e3)).join();let i=this.map.get(k);if(i===undefined){i=this.n++;if(i>2047)return 0;this.map.set(k,i);this.data.set(r,i*16);if(this.tex)this.tex.needsUpdate=true}return i}};
 class Build{
-  constructor(mach=0){this.parts=[];this.mach=mach;this.an=null;this.need=0;this.wh=0;this.ox=0;this.oy=0;this.oz=0;this.ry=0;this.k=1;this.kk=null;this.bv=.13;this.bc=.055}
+  constructor(mach=0){this.parts=[];this.mach=mach;this.an=null;this.need=0;this.wh=0;this.ox=0;this.oy=0;this.oz=0;this.ry=0;this.k=1;this.kk=null;this.bv=.13;this.bc=.055;this.fine=0}
   on(part,px=0,pz=0){if(part===P_TUR)this.an={t:1,p:[px,0,pz]};else if(part===P_ROT)this.spin('y',px,0,pz,31);else if(part===P_RAD)this.spin('y',px,0,pz,.9);else if(part===P_LL||part===P_LR)this.an=this.limbOf(8,part===P_LL?1:-1);else this.an=null;return this}
   limbOf(t,side=0,p=[0,0,0]){return{t,p,a:[0,0,1],sp:this.k,amp:side}}
   shin(){this.an=this.limbOf(9,this.an.amp);return this} // from the knee down
@@ -47,7 +47,8 @@ class Build{
     const geo=o(T,D);let id=0,s=this.an;if(this.kk&&s&&s.t===1)s={t:14,p:s.p,a:this.kk[2],amp:this.kk[0]*k,ph:this.kk[1]};if(this.man&&!s){let x=0,y=0,z=0;for(const p of geo.pts){x+=p[0];y+=p[1];z+=p[2]}const n=geo.pts.length*k;x/=n;y/=n;z/=n;
       s=this.limbOf(this.man===2&&y>1&&(x>.22||x>.15&&Math.abs(z)<.05&&y>1.2)?13:y>1.55&&hyp(x,z)<.26?12:10)}if(s&&s.t===13&&!s.a[0]&&!this.an)s.a=[this.jump??.09,this.elev||0,0],s.amp=this.hang||0;if(s||this.need){const S=s||{t:0,p:[0,0,0]},P=T(S.p),A=D(S.a||[0,1,0]),m=S.sl?k:1;id=ANI.id([S.t,...(S.sl?[0,0,0]:P),A[0]*m,A[1]*m,A[2]*m,S.sp||0,S.amp||0,S.ph||(this.man&&this.wh)||0,this.mach,this.need])}
     const q={t,id,lvl:this.need,mat,col:typeof col==='string'?hex(col):col||[.5,.5,.5],part:this.an?1:0,k,...geo};
-    const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const p of q.pts)for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],p[i]);hi[i]=Math.max(hi[i],p[i])}q.far=!!this.far;q.lo=lo;q.hi=hi;q.size=Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]);this.parts.push(q);return this}
+    const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const p of q.pts)for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],p[i]);hi[i]=Math.max(hi[i],p[i])}q.far=!!this.far;q.lo=lo;q.hi=hi;q.size=Math.max(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]);if(this.fine)q.size=Math.min(q.size,this.fine); // fittings and seams go as soon as they would be thinner than a pixel, however long they are
+    this.parts.push(q);return this}
   // box centred on x,z standing on y. o: tx,tz top size factor; sx top shift; fz front width; ry turn; rz tilt; bv rounding
   box(x,y,z,l,h,w,mat,col='#888888',o={}){const fz=o.fz??1,tx=o.tx??1,tz=o.tz??1,s=o.sx||0,r=o.ry||0,q=o.rz||0,cr=Math.cos(r),sr=Math.sin(r),cq=Math.cos(q),sq=Math.sin(q);
     const F=(i,j,k)=>{const X=(i-.5)*l*(j?tx:1)+(j?s:0),Y=j*h,Z=(k-.5)*w*(j?tz:1)*(i?fz:1),X1=X*cq-Y*sq,Y1=X*sq+Y*cq;return[x+X1*cr-Z*sr,y+Y1,z+X1*sr+Z*cr]};
@@ -114,33 +115,42 @@ function tess(q,e,O){ // appends vertices [p, n, x, W, y, H] to O.v ; x..H place
     for(let j=0;j<n;j++)for(let i=0;i<n;i++){const o=j*(n+1)+i;tri(G[o],G[o+1],G[o+n+2]);tri(G[o],G[o+n+2],G[o+n+1])}}
 }
 /* ---------- pages on the GPU ---------- */
-const VG={W:2048,H:1024,free:[],ents:[],frame:0,tau:1.2,budget:460000,tris:0,shown:0,clusters:0,full:0,loaded:0,debug:false,work:0,
-  init(){this.tex=new THREE.DataTexture(new Float32Array(this.W*this.H*4),this.W,this.H,THREE.RGBAFormat,THREE.FloatType);this.tex.magFilter=this.tex.minFilter=THREE.NearestFilter;this.tex.needsUpdate=true;
+const PS=2048, PZ=32768; // corners sit on a grid of 1/2048, up to 16 units from the model's centre
+const VG={W:2048,H:768,free:[],ents:[],frame:0,tau:1.2,budget:460000,tris:0,shown:0,clusters:0,full:0,loaded:0,debug:false,work:0,lim:4,last:0,low:0,lowT:0, // low: finest level allowed while the page memory is full
+  
+  init(){const T=(d,w,h)=>{const t=new THREE.DataTexture(d,w,h,THREE.RGBAIntegerFormat,THREE.UnsignedIntType);t.internalFormat='RGBA32UI';return t}; // a triangle takes 48 bytes: three texels of whole numbers
+    this.tex=T(new Uint32Array(this.W*this.H*4),this.W,this.H);this.tex.magFilter=this.tex.minFilter=THREE.NearestFilter;this.tex.needsUpdate=true;
     ANI.tex=new THREE.DataTexture(ANI.data,256,32,THREE.RGBAFormat,THREE.FloatType);ANI.tex.magFilter=ANI.tex.minFilter=THREE.NearestFilter;ANI.tex.needsUpdate=true;
-    this.buf=new Float32Array(512*4);this.src=new THREE.DataTexture(this.buf,512,1,THREE.RGBAFormat,THREE.FloatType);this.at=new THREE.Vector2();this.pages=this.H*4;for(let i=this.pages-1;i>=0;i--)this.free.push(i)},
-  upload(pg){this.at.set((pg&3)*512,pg>>2);V.r.state.activeTexture(V.r.getContext().TEXTURE0); // three.js skips this when the page texture is already bound, and the copy would land in another texture
+    this.buf=new Uint32Array(256*4);this.src=T(this.buf,256,1);this.at=new THREE.Vector2();this.pages=this.H*8;for(let i=this.pages-1;i>=0;i--)this.free.push(i)},
+  upload(pg){this.at.set((pg&7)*256,pg>>3);V.r.state.activeTexture(V.r.getContext().TEXTURE0); // three.js skips this when the page texture is already bound, and the copy would land in another texture
     V.r.copyTextureToTexture(this.at,this.src,this.tex)},
   load(E){const out=[];let n=0,B=this.buf;B.fill(0);const pages=[],cnt=[];const flush=()=>{if(!n)return true;const pg=this.take();if(pg<0)return false;this.upload(pg);pages.push(pg);cnt.push(n);n=0;return true};let bad=false;
-    const put=(q,p,N,x,w,y,h)=>{if(bad)return;const i=n*8;B[i]=p[0];B[i+1]=p[1];B[i+2]=p[2];const s=Math.abs(N[0])+Math.abs(N[1])+Math.abs(N[2])||1;let a=N[0]/s,b=N[2]/s;if(N[1]<0){const t=a;a=(1-Math.abs(b))*(a<0?-1:1);b=(1-Math.abs(t))*(b<0?-1:1)}
-      B[i+3]=Math.round((a*.5+.5)*4095)+4096*Math.round((b*.5+.5)*4095);const c=q.col;B[i+4]=Math.round(c[0]*255)+256*Math.round(c[1]*255)+65536*Math.round(c[2]*255);
-      B[i+5]=q.mat+q.id*16;const k=v=>clamp(Math.round(v*200),0,4095);B[i+6]=k(x)+4096*k(w);B[i+7]=k(y)+4096*k(h);if(++n===CV&&!flush())bad=true};
+    const put=(q,p,N,x,w,y,h)=>{if(bad)return;const i=n*4,c=n%3,s=Math.abs(N[0])+Math.abs(N[1])+Math.abs(N[2])||1;let a=N[0]/s,b=N[2]/s;if(N[1]<0){const t=a;a=(1-Math.abs(b))*(a<0?-1:1);b=(1-Math.abs(t))*(b<0?-1:1)}
+      const f=v=>clamp(Math.round(v*PS)+PZ,0,65535),k=v=>clamp(Math.round(v*200),0,4095);
+      B[i]=f(p[0])|f(p[1])<<16;B[i+1]=f(p[2])|k(x)<<16;const Y=k(y);B[i+1]|=(Y&15)<<28;B[i+2]=Math.round((a*.5+.5)*4095)|Math.round((b*.5+.5)*4095)<<12|(Y>>4)<<24;
+      if(c===0){const C=q.col;B[i+3]=Math.round(C[0]*255)|Math.round(C[1]*255)<<8|Math.round(C[2]*255)<<16|q.mat<<24}else B[i+3]=c===1?k(w)|k(h)<<12:q.id;
+      if(++n===CV&&!flush())bad=true};
     for(const q of E.parts)tess(q,E.err,put);if(!bad&&!flush())bad=true;if(bad){this.free.push(...pages);return false}
     E.pages=pages;E.cnt=cnt;E.tris=cnt.reduce((a,b)=>a+b,0)/3;E.used=this.frame;this.loaded+=pages.length;if(!E.keep)this.ents.push(E);return true},
   take(){if(!this.free.length){this.ents.sort((a,b)=>b.used-a.used);let got=0;while(got<64&&this.ents.length&&this.ents[this.ents.length-1].used<this.frame-20){const E=this.ents.pop();got+=E.pages.length;this.loaded-=E.pages.length;this.free.push(...E.pages);E.pages=null}if(!got)return -1}return this.free.pop()},
-  want(E){E.used=this.frame;if(E.pages)return true;if(this.work>4||E.fail>this.frame)return false;const t=performance.now(),ok=this.load(E);this.work+=performance.now()-t+.05;if(!ok)E.fail=this.frame+60;return ok}};
+  want(E){E.used=this.frame;if(E.pages)return true;if(this.work>this.lim||E.fail>this.frame)return false;const t=performance.now(),ok=this.load(E);this.work+=performance.now()-t+.05;if(!ok){E.fail=this.frame+60;if(this.frame>this.lowT){this.low=Math.min(2,this.low+1);this.lowT=this.frame+30}}return ok}};
 class VModel{ // shapes -> groups -> levels
-  constructor(fn,flags=0,cls=0){this.cls=cls;const b=new Build(flags&4?1:0);fn(b);const P=b.parts.filter(q=>!q.far),FAR=b.parts.filter(q=>q.far);this.flags=flags;let r=0,h=0;const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];this.full=this.base=0;
-    for(const q of P){const n=tessCount(q,.002);this.full+=n;if(!q.lvl)this.base+=n;for(const p of q.pts){r=Math.max(r,hyp(p[0],p[2]));h=Math.max(h,p[1])}if(!q.lvl)for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],q.lo[i]);hi[i]=Math.max(hi[i],q.hi[i])}}this.r=r;this.h=h;this.lo=lo;this.hi=hi;
-    this.g=[];const split=L=>{if(L.length<=9)return this.g.push(this.group(L));const c=q=>[0,1,2].map(i=>(q.lo[i]+q.hi[i])/2),C=L.map(c);let ax=0,bw=-1;for(let i=0;i<3;i++){const v=C.map(p=>p[i]),w=Math.max(...v)-Math.min(...v);if(w>bw){bw=w;ax=i}}const S=[...L].sort((a,b)=>c(a)[ax]-c(b)[ax]),m=S.length>>1;split(S.slice(0,m));split(S.slice(m))};
-    for(const L of[P.filter(q=>!q.lvl&&!q.part),P.filter(q=>!q.lvl&&q.part),P.filter(q=>q.lvl)])if(L.length)split(L);
+  constructor(fn,flags=0,cls=0){this.cls=cls;const b=new Build(flags&4?1:0);fn(b);const P=b.parts.filter(q=>!q.far),FAR=b.parts.filter(q=>q.far);this.flags=flags;let r=0,h=0;const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];this.P=P;
+    for(const q of P){for(const p of q.pts){r=Math.max(r,hyp(p[0],p[2]));h=Math.max(h,p[1])}if(!q.lvl)for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],q.lo[i]);hi[i]=Math.max(hi[i],q.hi[i])}}this.r=r;this.h=h;this.lo=lo;this.hi=hi;
+    this.g=[];const split=(L,mx=9)=>{if(L.length<=mx)return this.g.push(this.group(L));const c=q=>[0,1,2].map(i=>(q.lo[i]+q.hi[i])/2),C=L.map(c);let ax=0,bw=-1;for(let i=0;i<3;i++){const v=C.map(p=>p[i]),w=Math.max(...v)-Math.min(...v);if(w>bw){bw=w;ax=i}}const S=[...L].sort((a,b)=>c(a)[ax]-c(b)[ax]),m=S.length>>1;split(S.slice(0,m),mx);split(S.slice(m),mx)};
+    const small=q=>q.size<=ERR[2]*1.6;for(const L of[P.filter(q=>!q.lvl&&!q.part),P.filter(q=>!q.lvl&&q.part),P.filter(q=>q.lvl)]){const A=L.filter(q=>!small(q)),B=L.filter(small);if(A.length)split(A);if(B.length)split(B,26)}
+    this.G=[0,1,2].map(l=>this.g.filter(g=>g.mx>=ERR[l]*1.6)); // what is left to draw at each level: from afar the small groups cost nothing at all
+    this.G1=this.G[1].filter(g=>g.mx>.0601); // and the smallest go half a level earlier
     // the coarse versions stay loaded for good; upgrade parts are kept apart so plain units never pay for them
     const mk=(L,F)=>{const o=[];for(let l=ROOT;l<ERR.length;l++){const E=F&&l>ROOT?{parts:F,err:this.cls?.05:.3,pages:null,keep:1}:{parts:L,err:ERR[l],pages:null,keep:1};if(F&&l>ROOT+1){o.push(o[1]);continue}VG.load(E);if(!E.pages||!E.pages.length)Object.assign(E,o[l-ROOT-1]||E);if(!E.pages){E.pages=[];E.cnt=[];E.tris=0}const q=o[o.length-1];if(q&&!F&&this.cls&&E.tris<Math.min(this.cls>1?110:84,q.tris)&&E!==q){VG.free.push(...E.pages);VG.loaded-=E.pages.length;o.push(q);continue}o.push(E)}return o};
     const U=P.filter(q=>q.lvl);this.far=FAR.length>0;this.root=mk(P.filter(q=>!q.lvl),this.far?FAR:null);this.extra=U.length?mk(U):null}
-  group(L){const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];let mv=false;for(const q of L){mv=mv||!!q.part;for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],q.lo[i]);hi[i]=Math.max(hi[i],q.hi[i])}}const c=[0,1,2].map(i=>(lo[i]+hi[i])/2);return{up:!!L[0].lvl,c,r:hyp(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])/2+(mv?2.5:0),lv:[0,1,2].map(l=>({parts:L,err:ERR[l],pages:null,used:0,fail:0}))}}}
+  get full(){return this.fu??=this.P.reduce((a,q)=>a+tessCount(q,.002),0)} // counted only for the statistics
+  get base(){return this.ba??=this.P.reduce((a,q)=>a+(q.lvl?0:tessCount(q,.002)),0)}
+  group(L){const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];let mv=false;for(const q of L){mv=mv||!!q.part;for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],q.lo[i]);hi[i]=Math.max(hi[i],q.hi[i])}}const c=[0,1,2].map(i=>(lo[i]+hi[i])/2);return{up:!!L[0].lvl,mx:Math.max(...L.map(q=>q.size)),c,r:hyp(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])/2+(mv?2.5:0),lv:[0,1,2].map(l=>({parts:L,err:ERR[l],pages:null,used:0,fail:0}))}}}
 /* ---------- the one draw call ---------- */
 const HGT=`uniform highp sampler2D uHgt;uniform float uW;float hgt(vec2 p){vec2 q=clamp(p*.5-.5,vec2(0.),vec2(uW*.5-1.001));ivec2 i=ivec2(q);vec2 f=q-vec2(i);return mix(mix(texelFetch(uHgt,i,0).r,texelFetch(uHgt,i+ivec2(1,0),0).r,f.x),mix(texelFetch(uHgt,i+ivec2(0,1),0).r,texelFetch(uHgt,i+ivec2(1,1),0).r,f.x),f.y);}
 `;
-const VS_VIRT=GL0=>GL0+HGT+`in vec3 position;in vec4 iP,iQ,iR;uniform highp sampler2D uGeo,uAni;uniform mat4 projectionMatrix,viewMatrix;uniform float uT,uShadow;
+const VS_VIRT=GL0=>GL0+HGT+`in vec3 position;in vec4 iP,iQ,iR;uniform highp usampler2D uGeo;uniform highp sampler2D uAni;uniform mat4 projectionMatrix,viewMatrix;uniform float uT,uShadow;
 out vec3 vN,vO,vW,vC,vB;out vec4 vE;flat out vec4 vM;flat out vec2 vK;out float vG;
 vec3 turn(vec3 p,vec3 k,float a){float c=cos(a),s=sin(a);return p*c+cross(k,p)*s+k*dot(k,p)*(1.-c);}
 vec2 rot(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(p.x*c-p.y*s,p.x*s+p.y*c);}
@@ -152,12 +162,12 @@ float reach(vec2 q){float a=.41*cos(q.x),c=cos(q.x-q.y);return max(a+.09,a+.42*c
 void main(){int vi=int(position.x+.5);vN=vO=vW=vC=vB=vec3(0.);vE=vM=vec4(0.);vG=0.;
  vK=vec2(iQ.w<0.?-iQ.w:1e3,floor((iR.w+.5)/64.));{int f=int(iR.z);if((f&78)==4&&iP.y>-.2)vK.y+=64.;} /* 64: rooted in the ground */ // vK: height built so far, and the state of the building (damage 0 to 15, lights *16)
  if(vi>=int(iR.y+.5)){gl_Position=vec4(2.,2.,2.,1.);return;} // unused slots in a part-filled cluster
- int pg=int(iR.x+.5);ivec2 at=ivec2((pg&3)*512+vi*2,pg>>2);vec4 A=texelFetch(uGeo,at,0),B=texelFetch(uGeo,at+ivec2(1,0),0);
- uint qn=uint(A.w),qc=uint(B.x),qm=uint(B.y),q1=uint(B.z),q2=uint(B.w); // whole numbers below 2^24, exact in a float
+ int pg=int(iR.x+.5);int tc=vi%3;ivec2 at=ivec2((pg&7)*256+vi-tc,pg>>3);uvec4 V4=texelFetch(uGeo,at+ivec2(tc,0),0);uint qc=texelFetch(uGeo,at,0).w,qw=texelFetch(uGeo,at+ivec2(1,0),0).w;int id=int(texelFetch(uGeo,at+ivec2(2,0),0).w);
+ vec4 A=vec4((vec3(float(V4.x&65535u),float(V4.x>>16),float(V4.y&65535u))-32768.)/2048.,0.);uint qn=V4.z&16777215u;
  vec2 o=vec2(float(qn&4095u),float(qn>>12))/4095.*2.-1.;vec3 n=vec3(o.x,1.-abs(o.x)-abs(o.y),o.y);if(n.y<0.)n.xz=(1.-abs(n.zx))*vec2(n.x<0.?-1.:1.,n.z<0.?-1.:1.);n=normalize(n);
- vec3 p=A.xyz;float mat=float(qm&15u);bool turret=false,road=mat==4.;float lie=0.;int id=int(qm>>4);int fl=int(iR.z);if((fl&2)!=0)vK.y=0.; // flags are whole numbers up to 2^23, where adding .5 would round. Aircraft use the state bits for gear and bomb bays
+ vec3 p=A.xyz;float mat=float(qc>>24);bool turret=false,road=mat==4.;float lie=0.;int fl=int(iR.z);if((fl&2)!=0)vK.y=0.; // flags are whole numbers up to 2^23, where adding .5 would round. Aircraft use the state bits for gear and bomb bays
  float rec=max(iQ.w-1.,0.),side=rec>1.5?1.:0.;rec-=2.*side; // how far the gun has run back, and which barrel fired
- vC=vec3(float(qc&255u),float((qc>>8)&255u),float(qc>>16))/255.;vE=vec4(float(q1&4095u),float(q2&4095u),float(q1>>12),float(q2>>12))/200.;
+ vC=vec3(float(qc&255u),float((qc>>8)&255u),float((qc>>16)&255u))/255.;vE=vec4(float((V4.y>>16)&4095u),float(V4.y>>28|(V4.z>>24)<<4),float(qw&4095u),float((qw>>12)&4095u))/200.;
  if(id>0){ivec2 q=ivec2((id&63)*4,id>>6);vec4 a0=texelFetch(uAni,q,0),a1=texelFetch(uAni,q+ivec2(1,0),0),a2=texelFetch(uAni,q+ivec2(2,0),0);int t=int(a0.x+.5),nd=int(a2.w+.5);
   if(nd>0&&((int(iR.w+.5)>>((nd>>2)*2))&3)<(nd&3)){gl_Position=vec4(2.,2.,2.,1.);return;} // this upgrade is not built yet
   float ck=iQ.x>11.5&&iQ.x<12.5?a2.y:(a2.z>.5?iQ.z:uT)*a1.w+a2.y; // nothing turns on a burnt wreck
@@ -211,9 +221,9 @@ class Layer{ // instance list: one entry per visible cluster
 }
 // choose level and clusters for one object
 VG.draw=function(m,x,y,z,a,pal,tur=0,ph=0,rise=1,up=0,fl=m.flags){const xt=up&63,M=V.vp,hh=hAt(x,z),cyy=y+hh+m.h*.5,w=M[3]*x+M[7]*cyy+M[11]*z+M[15];if(w<1)return;const px=V.pxu/w,R=hyp(m.r,m.h*.5)*px+2,sx=((M[0]*x+M[4]*cyy+M[8]*z+M[12])/w*.5+.5)*V.w,sy=(.5-(M[1]*x+M[5]*cyy+M[9]*z+M[13])/w*.5)*V.h,sh=(m.h+(m.flags&2?y:0))*px/V.dpr,r=R/V.dpr;
-  if(sx<-r-sh||sx>V.w+r+sh||sy<-r-sh||sy>V.h+r+sh)return;this.shown++;this.full+=xt?m.full:m.base;const n0=V.body.tris+V.shade.tris;
-  const e=(m.cls===1?Math.min(this.tau,1.2+(this.tau-1.2)*.34*this.crowd):m.cls===2?Math.min(this.tau,1.2+(this.tau-1.2)*.5):this.tau)/px;let l=0;while(l<5&&ERR[l+1]<=e)l++;if(m.cls===1)l=Math.min(l,this.crowd>1.5?ROOT+1:ROOT);else if(m.cls===2)l=Math.min(l,ROOT+1);const G=m.g;let ok=l<ROOT;const cs=Math.cos(a),sn=Math.sin(a),edge=sx<r||sx>V.w-r||sy<r||sy>V.h-r;
-  if(ok)for(const g of G)if(g.up&&!xt)continue;else if(!this.want(g.lv[l])){let c=l+1;while(c<ROOT&&!g.lv[c].pages)c++;if(c>=ROOT){let f=l-1;while(f>=0&&!g.lv[f].pages)f--;if(f<0){ok=false;break}c=f}g.use=c}else g.use=l;
+  if(sx<-r-sh||sx>V.w+r+sh||sy<-r-sh||sy>V.h+r+sh)return;this.shown++;if(this.debug)this.full+=xt?m.full:m.base;const n0=V.body.tris+V.shade.tris;
+  const e=(m.cls===1?Math.min(this.tau,1.2+(this.tau-1.2)*.34*this.crowd):m.cls===2?Math.min(this.tau,1.2+(this.tau-1.2)*.5):this.tau)/px;let l=0;while(l<5&&ERR[l+1]<=e)l++;if(m.cls===1)l=Math.min(l,this.crowd>1.5?ROOT+1:ROOT);else if(m.cls===2)l=Math.min(l,ROOT+1);if(l<this.low)l=this.low;const G=l<2&&e>.022?m.G1:m.G[l]||m.g;let ok=l<ROOT;const cs=Math.cos(a),sn=Math.sin(a),edge=sx<r||sx>V.w-r||sy<r||sy>V.h-r;
+  if(ok)for(const g of G)if(g.up&&!xt)continue;else if((l<2&&!g.lv[0].pages&&!g.lv[1].pages&&!g.lv[2].pages&&this.want(g.lv[2]),!this.want(g.lv[l]))){let c=l+1;while(c<ROOT&&!g.lv[c].pages)c++;if(c>=ROOT){let f=l-1;while(f>=0&&!g.lv[f].pages)f--;if(f<0){ok=false;break}c=f}g.use=c}else g.use=l;
   if(ok)for(const g of G){if(g.up&&!xt)continue;const c=g.c,gx=x+c[0]*cs-c[2]*sn,gz=z+c[0]*sn+c[2]*cs,gy=y+hh+c[1];
       if(edge){const W=M[3]*gx+M[7]*gy+M[11]*gz+M[15],q=g.r*V.pxu/W/V.dpr,u=((M[0]*gx+M[4]*gy+M[8]*gz+M[12])/W*.5+.5)*V.w,v=(.5-(M[1]*gx+M[5]*gy+M[9]*gz+M[13])/W*.5)*V.h;if(u<-q||u>V.w+q||v<-q||v>V.h+q)continue}
       const E=g.lv[g.use];E.used=this.frame;V.body.add(E,x,y,z,a,pal,tur,ph,rise,fl,up)}
@@ -221,7 +231,7 @@ VG.draw=function(m,x,y,z,a,pal,tur=0,ph=0,rise=1,up=0,fl=m.flags){const xt=up&63
   if(!ok&&xt&&m.extra)V.body.add(m.extra[Math.max(0,l-ROOT)],x,y,z,a,pal,tur,ph,rise,fl,up);
   const s=this.crowd>1.5&&m.cls===1&&!m.far?1:l<(m.far?1:2)?0:Math.min(2,Math.max(m.far?1:0,l-ROOT+1));V.shade.add(m.root[s],x,y,z,a,pal,tur,ph,rise,fl,up);if(xt&&m.extra&&l<ROOT)V.shade.add(m.extra[s],x,y,z,a,pal,tur,ph,rise,fl,up);this.by[m.cls]+=V.body.tris+V.shade.tris-n0};
 VG.by=[0,0,0];
-VG.crowd=1;VG.begin=function(){let n=0;for(const u of G.units)if(u.show)n++;this.by=[0,0,0];this.crowd=n>420?2.4:n>200?1.4:1;this.frame++;this.work=0;this.shown=0;this.full=0;V.body.n=V.shade.n=0;V.body.tris=V.shade.tris=0};
+VG.crowd=1;VG.begin=function(){let n=0;for(const u of G.units)if(u.show)n++;this.by=[0,0,0];this.crowd=n>420?2.4:n>200?1.4:1;this.frame++;this.work=0;{const t=performance.now();this.lim=clamp((t-this.last)*.15,4,14);this.last=t}if(this.low&&this.frame>this.lowT+240&&this.free.length>500){this.low--;this.lowT=this.frame}this.shown=0;this.full=0;V.body.n=V.shade.n=0;V.body.tris=V.shade.tris=0};
 VG.end=function(){V.body.flush();V.shade.flush();this.clusters=V.body.n;const t=this.tris=V.body.tris+V.shade.tris;this.tau=t>this.budget?Math.min(16,this.tau*clamp(Math.sqrt(t/this.budget),1.02,1.7)):t<this.budget*.8?Math.max(1.2,this.tau*.985):this.tau};
 /* ---------- adaptive ground: big flat tiles inland, small ones where the shore curves ---------- */
 function groundMesh(){const T=G.T,S=WORLD*2+1,wt=(x,y)=>x<0||y<0||x>=N||y>=N||T[y*N+x]===1?1:0,B=t=>[(1-t)**3/6,(3*t**3-6*t*t+4)/6,(-3*t**3+3*t*t+3*t+1)/6,t**3/6],m=new Float32Array(S*S),h=new Float32Array(S*S);
